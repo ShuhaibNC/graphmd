@@ -36,6 +36,11 @@
            the defaults here already keep cards apart before it runs. */
         --card-inset: 12px;
         --card-gap: 12px;
+        /* Desktop settings pane: wide enough for its widest rows
+           (import/export, color controls, toggles) so nothing needs
+           horizontal scrolling, capped so the graph keeps most of
+           the screen. The <=900px bottom sheet ignores this. */
+        --settings-width: clamp(360px, 28vw, 400px);
         --toolbar-bottom: max(172px, calc(160px + var(--safe-top)));
         --details-bottom: calc(58px + var(--bottom-safe));
         --toast-slot: 0px;
@@ -185,9 +190,13 @@
         top: max(var(--card-inset), var(--safe-top));
         right: calc(var(--card-inset) + var(--safe-right));
         z-index: 20;
-        width: 292px;
+        width: var(--settings-width);
+        max-width: calc(100vw - var(--card-inset) * 2 - var(--safe-left) - var(--safe-right));
         max-height: calc(100dvh - var(--card-inset) * 2 - var(--bottom-safe));
+        /* Vertical scrolling only; the width above fits the content,
+           overflow-x is just a safety net against stray long words. */
         overflow-y: auto;
+        overflow-x: hidden;
         padding: 16px;
         display: none;
       }
@@ -220,10 +229,11 @@
         display: flex; justify-content: space-between; align-items: baseline;
         font-size: 13.5px; margin-bottom: 2px;
       }
-      .slider-row label { color: #d6d9e0; }
+      .slider-row label { color: #d6d9e0; min-width: 0; }
       .slider-value {
         font-variant-numeric: tabular-nums; color: #b7a3f5;
         font-size: 13px; font-weight: 600; min-width: 34px; text-align: right;
+        flex: none; white-space: nowrap;
       }
       input[type="range"] {
         -webkit-appearance: none; appearance: none;
@@ -252,8 +262,8 @@
         margin-top: 10px; padding: 0 0 2px;
         font-size: 13.5px;
       }
-      .color-row label { color: #d6d9e0; flex: 1; }
-      .color-row .btn { min-height: 44px; padding: 0 11px; font-size: 12.5px; }
+      .color-row label { color: #d6d9e0; flex: 1; min-width: 0; }
+      .color-row .btn { min-height: 44px; padding: 0 11px; font-size: 12.5px; flex: none; }
       input[type="color"] {
         -webkit-appearance: none; appearance: none;
         width: 50px; height: 44px; padding: 0; flex: none;
@@ -265,7 +275,10 @@
       input[type="color"]::-moz-color-swatch { border: 1px solid rgba(255,255,255,0.35); border-radius: 6px; }
       #shuffleColorsBtn { width: 100%; margin-top: 2px; }
       .toggle-row { display: flex; gap: 10px; margin-top: 4px; }
-      .toggle-row .btn { flex: 1; font-size: 13px; padding: 0 8px; }
+      .toggle-row .btn { flex: 1; min-width: 0; font-size: 13px; padding: 0 8px; }
+      /* Widest row in the pane: icon + label on each half. Slightly
+         tighter padding/type so both labels fit on one line. */
+      #importSettingsBtn, #exportSettingsBtn { font-size: 13.5px; padding: 0 10px; }
       #resetSettingsBtn { width: 100%; margin-top: 16px; }
       #legend { margin-top: 4px; display: flex; flex-direction: column; gap: 3px; }
       #legend:empty { display: none; }
@@ -278,20 +291,21 @@
       .legend-item:hover { background: #24242b; }
       .legend-item .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; border: 1px solid rgba(255,255,255,0.4); }
       .legend-item .legend-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .legend-item .legend-count { color: #767c88; font-variant-numeric: tabular-nums; }
+      .legend-item .legend-count { color: #767c88; font-variant-numeric: tabular-nums; flex: none; }
       .legend-more { padding: 10px 8px 2px; font-size: 12px; color: #767c88; line-height: 1.5; }
-      .legend-note { font-size: 11.5px; color: #767c88; line-height: 1.5; margin: 0 0 8px; }
+      .legend-note { font-size: 11.5px; color: #767c88; line-height: 1.5; margin: 0 0 8px; overflow-wrap: break-word; }
+      .legend-note code { overflow-wrap: anywhere; }
 
       /* ---------- explore: local / community / orphan / timeline / export ---------- */
-      .explore-note { font-size: 12px; color: #8b919c; line-height: 1.55; margin: 6px 0 0; }
-      .explore-status { font-size: 12.5px; color: #c6cbd5; line-height: 1.55; margin: 8px 0 0; }
+      .explore-note { font-size: 12px; color: #8b919c; line-height: 1.55; margin: 6px 0 0; overflow-wrap: break-word; }
+      .explore-status { font-size: 12.5px; color: #c6cbd5; line-height: 1.55; margin: 8px 0 0; overflow-wrap: break-word; }
       .explore-status b { color: #eceef2; }
       .segmented { display: flex; gap: 8px; margin-top: 8px; }
-      .segmented .btn { flex: 1; min-height: 44px; padding: 0 8px; font-size: 13px; }
+      .segmented .btn { flex: 1; min-width: 0; min-height: 44px; padding: 0 8px; font-size: 13px; }
       .segmented .btn[aria-pressed="true"] { background: #2c2145; border-color: #8a5cf6; color: #cdb9ff; }
       .explore-list {
         margin-top: 6px; display: flex; flex-direction: column; gap: 3px;
-        max-height: 196px; overflow-y: auto; overscroll-behavior: contain;
+        max-height: 196px; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
         padding-right: 2px;
       }
       .explore-list:empty { display: none; }
@@ -309,7 +323,7 @@
       .explore-item .explore-count { color: #767c88; font-variant-numeric: tabular-nums; flex: none; }
       .full-btn { width: 100%; margin-top: 8px; }
       .export-row { display: flex; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
-      .export-row .btn { flex: 1 1 72px; min-height: 44px; padding: 0 8px; font-size: 13px; }
+      .export-row .btn { flex: 1 1 72px; min-width: 0; min-height: 44px; padding: 0 8px; font-size: 13px; }
       #timelineHistogram {
         display: flex; align-items: flex-end; gap: 2px;
         height: 56px; margin-top: 10px; padding: 6px 6px 0;
@@ -509,10 +523,18 @@
       }
       @media (min-width: 901px) {
         body.settings-open #emptyState {
-          padding-right: calc(292px + var(--card-inset) * 2 + var(--safe-right));
+          padding-right: calc(var(--settings-width) + var(--card-inset) * 2 + var(--safe-right));
         }
         body.settings-open #stats {
-          max-width: calc(100vw - 292px - var(--card-inset) * 3 - var(--safe-left) - var(--safe-right));
+          max-width: calc(100vw - var(--settings-width) - var(--card-inset) * 3 - var(--safe-left) - var(--safe-right));
+        }
+      }
+      /* Narrow desktop: the wider pane plus the full-width toolbar
+         would meet in the middle, so the toolbar gives up the space
+         (keeping the 12px gap) while settings are open. */
+      @media (min-width: 901px) and (max-width: 1023px) {
+        body.settings-open #toolbar {
+          width: calc(100vw - var(--settings-width) - var(--card-inset) * 2 - var(--card-gap) - var(--safe-left) - var(--safe-right));
         }
       }
       @media (max-height: 620px) {
