@@ -282,6 +282,57 @@
       .legend-more { padding: 10px 8px 2px; font-size: 12px; color: #767c88; line-height: 1.5; }
       .legend-note { font-size: 11.5px; color: #767c88; line-height: 1.5; margin: 0 0 8px; }
 
+      /* ---------- explore: local / community / orphan / timeline / export ---------- */
+      .explore-note { font-size: 12px; color: #8b919c; line-height: 1.55; margin: 6px 0 0; }
+      .explore-status { font-size: 12.5px; color: #c6cbd5; line-height: 1.55; margin: 8px 0 0; }
+      .explore-status b { color: #eceef2; }
+      .segmented { display: flex; gap: 8px; margin-top: 8px; }
+      .segmented .btn { flex: 1; min-height: 44px; padding: 0 8px; font-size: 13px; }
+      .segmented .btn[aria-pressed="true"] { background: #2c2145; border-color: #8a5cf6; color: #cdb9ff; }
+      .explore-list {
+        margin-top: 6px; display: flex; flex-direction: column; gap: 3px;
+        max-height: 196px; overflow-y: auto; overscroll-behavior: contain;
+        padding-right: 2px;
+      }
+      .explore-list:empty { display: none; }
+      .explore-item {
+        width: 100%; min-height: 44px; flex: none;
+        display: flex; align-items: center; gap: 9px;
+        padding: 4px 8px; border: 1px solid transparent; border-radius: 8px;
+        background: transparent; color: #d6d9e0; font-size: 13px; text-align: left;
+      }
+      .explore-item:hover { background: #24242b; }
+      .explore-item[aria-pressed="true"] { background: #2c2145; border-color: #8a5cf6; color: #e6defc; }
+      .explore-item .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; border: 1px solid rgba(255,255,255,0.4); }
+      .explore-item .explore-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .explore-item .explore-sub { display: block; font-size: 11.5px; color: #8b919c; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .explore-item .explore-count { color: #767c88; font-variant-numeric: tabular-nums; flex: none; }
+      .full-btn { width: 100%; margin-top: 8px; }
+      .export-row { display: flex; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
+      .export-row .btn { flex: 1 1 72px; min-height: 44px; padding: 0 8px; font-size: 13px; }
+      #timelineHistogram {
+        display: flex; align-items: flex-end; gap: 2px;
+        height: 56px; margin-top: 10px; padding: 6px 6px 0;
+        background: #131317; border: 1px solid #2b2b31; border-radius: 10px;
+        overflow: hidden;
+      }
+      #timelineHistogram:empty { display: none; }
+      .timeline-bar {
+        flex: 1 1 0; min-width: 3px; border-radius: 3px 3px 0 0;
+        background: #8a5cf6; opacity: 0.92;
+      }
+      .timeline-bar.outside { background: #3a3a44; opacity: 0.55; }
+      .timeline-range-row { margin-top: 2px; }
+      .timeline-range-row .slider-top {
+        display: flex; justify-content: space-between; align-items: baseline;
+        font-size: 13.5px; color: #d6d9e0;
+      }
+      .timeline-range-row input[type="range"] { height: 44px; }
+      .local-controls { margin-top: 14px; padding-top: 12px; border-top: 1px solid #2b2b31; }
+      .local-controls .local-label { font-size: 12.5px; font-weight: 650; color: #d6d9e0; }
+      .local-controls .segmented { margin-top: 8px; }
+      .local-controls .btn { min-height: 44px; }
+
       /* ---------- stats + details ---------- */
       #stats {
         position: fixed; left: calc(var(--card-inset) + var(--safe-left)); z-index: 15;
@@ -588,6 +639,49 @@
         <button class="btn" id="untaggedToggle" type="button" aria-pressed="true" title="Show notes that have no tags">Untagged notes</button>
       </div>
 
+      <div class="settings-group">Local graph</div>
+      <p class="explore-note">Select a note or tag, then show only its neighbourhood. Depth counts links from the selected node.</p>
+      <div class="segmented" role="group" aria-label="Local graph depth">
+        <button class="btn local-depth-btn" type="button" data-depth="1" aria-pressed="false">Depth 1</button>
+        <button class="btn local-depth-btn" type="button" data-depth="2" aria-pressed="false">Depth 2</button>
+        <button class="btn local-depth-btn" type="button" data-depth="3" aria-pressed="false">Depth 3</button>
+      </div>
+      <button class="btn full-btn" id="exitLocalBtn" type="button" hidden>Exit local graph</button>
+      <p class="explore-status" id="localStatus">No local graph active.</p>
+
+      <div class="settings-group">Communities</div>
+      <button class="btn full-btn" id="communityColorToggle" type="button" aria-pressed="false" title="Recolor notes by detected community">Color by community</button>
+      <p class="explore-note">Detected from note–tag links. Notes take their community color; tag nodes keep the tag node color above, with a community-colored ring. Click a community to isolate it; click it again to show all.</p>
+      <p class="explore-status" id="communityStatus">Load a vault to detect communities.</p>
+      <div class="explore-list" id="communityList" aria-label="Detected communities"></div>
+
+      <div class="settings-group">Orphan tags</div>
+      <p class="explore-status" id="orphanStatus">Load a vault to find tags used by only one note.</p>
+      <button class="btn full-btn" id="orphanHighlightToggle" type="button" aria-pressed="false" title="Ring orphan tag nodes in the graph">Highlight orphan tags</button>
+      <div class="explore-list" id="orphanList" aria-label="Orphan tags"></div>
+
+      <div class="settings-group">Timeline</div>
+      <p class="explore-note">Filter notes by modified date. Tag nodes stay only while they still have visible notes.</p>
+      <div id="timelineHistogram" aria-hidden="true"></div>
+      <div class="timeline-range-row" id="timelineStartRow">
+        <div class="slider-top"><label for="timelineStart">From</label><span class="slider-value" id="timelineStartVal"></span></div>
+        <input type="range" id="timelineStart" min="0" max="0" step="1" value="0" aria-label="Timeline start" />
+      </div>
+      <div class="timeline-range-row" id="timelineEndRow">
+        <div class="slider-top"><label for="timelineEnd">To</label><span class="slider-value" id="timelineEndVal"></span></div>
+        <input type="range" id="timelineEnd" min="0" max="0" step="1" value="0" aria-label="Timeline end" />
+      </div>
+      <p class="explore-status" id="timelineStatus">Load a vault to see its timeline.</p>
+      <button class="btn full-btn" id="timelineResetBtn" type="button" hidden>Reset timeline</button>
+
+      <div class="settings-group">Export graph</div>
+      <p class="explore-note">Downloads the currently visible graph (search, local graph, timeline and community filters included). This is graph data, separate from the settings file below.</p>
+      <div class="export-row">
+        <button class="btn" id="exportSvgBtn" type="button" title="Download graphmd-graph.svg">SVG</button>
+        <button class="btn" id="exportPngBtn" type="button" title="Download graphmd-graph.png at 2x">PNG</button>
+        <button class="btn" id="exportJsonBtn" type="button" title="Download graphmd-graph.json">JSON</button>
+      </div>
+
       <button class="btn" id="resetSettingsBtn" type="button">Reset settings</button>
 
       <div class="settings-group">Settings file</div>
@@ -636,6 +730,15 @@
       </div>
       <div class="d-meta" id="detailsMeta"></div>
       <div class="d-tags" id="detailsTags"></div>
+      <div class="local-controls" id="detailsLocal">
+        <div class="local-label" id="detailsLocalLabel">Local graph</div>
+        <div class="segmented" role="group" aria-label="Local graph depth for selected node">
+          <button class="btn details-local-depth-btn" type="button" data-depth="1" aria-pressed="false">Depth 1</button>
+          <button class="btn details-local-depth-btn" type="button" data-depth="2" aria-pressed="false">Depth 2</button>
+          <button class="btn details-local-depth-btn" type="button" data-depth="3" aria-pressed="false">Depth 3</button>
+        </div>
+        <button class="btn full-btn" id="detailsExitLocalBtn" type="button" hidden>Exit local graph</button>
+      </div>
     </div>
 
     <div id="searchEmpty" class="panel" role="status">
@@ -682,6 +785,8 @@
       var showNested = true;
       var showUntagged = true;
       var settingsOpenPref = false;
+      var colorByCommunity = false;
+      var highlightOrphans = false;
 
       // Settings (sliders, tag color, toggles) persist across reloads.
       // Only these preferences are stored — never note contents or paths.
@@ -709,6 +814,8 @@
           if (typeof saved.showNested === 'boolean') showNested = saved.showNested;
           if (typeof saved.showUntagged === 'boolean') showUntagged = saved.showUntagged;
           if (typeof saved.settingsOpen === 'boolean') settingsOpenPref = saved.settingsOpen;
+          if (typeof saved.colorByCommunity === 'boolean') colorByCommunity = saved.colorByCommunity;
+          if (typeof saved.highlightOrphans === 'boolean') highlightOrphans = saved.highlightOrphans;
         } catch (e) { /* corrupted prefs: fall back to defaults */ }
       })();
       var savePrefsTimer = null;
@@ -717,13 +824,15 @@
         savePrefsTimer = setTimeout(function () {
           var out = Object.assign({}, settings, {
             showNested: showNested, showUntagged: showUntagged,
-            settingsOpen: settingsOpenPref
+            settingsOpen: settingsOpenPref,
+            colorByCommunity: colorByCommunity,
+            highlightOrphans: highlightOrphans
           });
           storageSet(PREFS_KEY, JSON.stringify(out));
         }, 150);
       }
 
-      var notes = [];          // {name, path, tags:[..]}
+      var notes = [];          // {name, path, tags:[..], modified: ms|null}
       var sourceName = '';
       var nodes = [];          // graph nodes
       var links = [];          // {a, b} node refs
@@ -733,6 +842,9 @@
       var legendData = [];       // {root, count, color} (top groups)
       var legendTotalGroups = 0;
       var labelOrder = [];       // nodes sorted by degree, cached per build
+      var lastRootsSorted = [];  // [[root, count], ...] from the last build
+      var buildCount = 0;        // graph builds applied (color-only changes do not bump this)
+      var lastLoadStats = null;  // {mode, parseMs, buildMs, notes, nodes, links} of the last load
       var vaultKey = '';         // fingerprint of current vault (color stability)
       var pendingImportColors = null; // imported color seed/group colors awaiting a vault load
       var loadSummary = '';      // skipped/failed note from the last load
@@ -748,20 +860,43 @@
       var selectedNode = null; // click/tap focus: this node + its group
       var searchQuery = '';
       var searchMatches = new Set(); // nodes directly matching the keyword
-      // Search is a filter: while a keyword is active, searchVisible
-      // holds the only nodes shown (matches + their direct neighbours)
-      // and everything else is hidden, not dimmed. Null = no filter.
+      // Visibility is one composed pipeline: timeline -> search ->
+      // community isolation -> local graph. Each stage contributes a
+      // set (null = inactive); finalVisible is their intersection
+      // (null = full graph). Search alone keeps its old meaning:
+      // matches + their direct neighbours, everything else hidden.
       var searchVisible = null;
+      var timelineVisible = null;
+      var communityVisible = null;
+      var localVisible = null;
+      var finalVisible = null;
       var visibleNodes = [];
       var visibleLinks = [];
       var searchMatchNotes = 0;
       var searchMatchTags = 0;
       var searchDebounceTimer = null;
 
+      // Explore features state.
+      var localGraph = null; // {centerId, depth, prevView, prevSelectedId, prevUserMovedView}
+      var communities = [];  // {id, label, color, size, notes, tags, topTag, nodeIds}
+      var communityByNodeId = new Map();
+      var communityFilter = null; // isolated community id, or null
+      var communityFilterRepId = null; // a node in it, to survive rebuilds
+      var orphanTags = [];   // {tag, noteName, notePath} direct count === 1
+      var orphanTagSet = new Set();
+      var untaggedCount = 0;
+      var timelineBuckets = []; // {start, end, label, count}
+      var timelineMin = null, timelineMax = null;
+      var timelineDatedNotes = 0, timelineUndatedNotes = 0;
+      var timelineUsable = false;
+      var timelineRange = null; // {start, end, startIdx, endIdx} or null = all
+      var timelineVisibleNotes = 0;
+
       function isFiltering() { return searchVisible !== null; }
-      function isNodeVisible(n) { return !searchVisible || searchVisible.has(n); }
-      function activeNodes() { return isFiltering() ? visibleNodes : nodes; }
-      function activeLinks() { return isFiltering() ? visibleLinks : links; }
+      function hasActiveFilter() { return finalVisible !== null; }
+      function isNodeVisible(n) { return !finalVisible || finalVisible.has(n); }
+      function activeNodes() { return hasActiveFilter() ? visibleNodes : nodes; }
+      function activeLinks() { return hasActiveFilter() ? visibleLinks : links; }
       var rafId = null;
       var needsDraw = true;
 
@@ -812,6 +947,9 @@
         return out;
       }
       function truncateLabel(str, max) {
+        // Fast path: grapheme count never exceeds code-unit length,
+        // so a short label needs no segmentation at all.
+        if (str.length <= max) return str;
         var parts = graphemes(nfc(str));
         return parts.length > max ? parts.slice(0, max - 1).join('') + '…' : str;
       }
@@ -870,14 +1008,25 @@
           storageSet(COLOR_SEED_KEY, JSON.stringify(seeds));
         } catch (e) { /* ignore */ }
       }
-      function computeVaultKey() {
-        var acc = sourceName + '|' + notes.length;
-        notes.forEach(function (n) { acc += '|' + n.path; });
+      // Pure: same result on the main thread and in the worker.
+      function computeVaultKeyFor(source, noteList) {
+        var acc = source + '|' + noteList.length;
+        noteList.forEach(function (n) { acc += '|' + n.path; });
         return 'v' + Math.floor(hashStr(acc) * 4294967295).toString(36);
       }
-      function assignGroupColors(rootsSorted, seedOverride) {
-        var seed = seedOverride != null ? seedOverride : colorSeedFor(vaultKey);
-        var rngState = Math.floor(hashStr(vaultKey + ':' + seed) * 4294967295) || 1;
+      function computeVaultKey() {
+        return computeVaultKeyFor(sourceName, notes);
+      }
+      function readColorSeeds() {
+        try {
+          var seeds = JSON.parse(storageGet(COLOR_SEED_KEY) || '{}');
+          return (seeds && typeof seeds === 'object') ? seeds : {};
+        } catch (e) { return {}; }
+      }
+      // Pure group-color assignment for a vault key + seed.
+      function assignGroupColorsPure(rootsSorted, seed, vaultKeyValue) {
+        var rngState = Math.floor(
+          hashStr(vaultKeyValue + ':' + (seed == null ? 0 : seed)) * 4294967295) || 1;
         function rnd() { // mulberry32, seeded so reloads match
           rngState = (rngState + 0x6D2B79F5) >>> 0;
           var t = rngState;
@@ -911,7 +1060,7 @@
             usedHues.push(bestHue);
           }
         });
-        groupColors = next;
+        return next;
       }
 
       var toastTimer = null;
@@ -1309,17 +1458,21 @@
 
       /* ---------------- graph construction ---------------- */
 
-      function buildGraph(preservePositions, recolorSeed) {
-        var oldPos = new Map();
-        if (preservePositions) {
-          nodes.forEach(function (n) { oldPos.set(n.id, { x: n.x, y: n.y }); });
-        }
-        nodes = []; links = []; nodeById = new Map(); neighbors = new Map();
+      /* Pure graph construction: notes in, plain serializable graph
+         out (nodes, link index pairs, group colors, legend). Runs in
+         the Web Worker during loads/rebuilds and on the main thread
+         as the fallback, with identical results either way. It must
+         not touch the DOM or any outer state. */
+      function buildGraphData(input) {
+        var noteList = input.notes;
+        var nodesOut = [];
+        var linksOut = [];
+        var nodeIndexById = new Map();
 
         // Count root tags to assign well-spread hues.
         var rootCounts = new Map();
         var tagCounts = new Map();
-        notes.forEach(function (note) {
+        noteList.forEach(function (note) {
           var rootsSeen = new Set();
           note.tags.forEach(function (tag) {
             tagCounts.set(tag, (tagCounts.get(tag) || 0) + 1);
@@ -1330,18 +1483,25 @@
         var rootsSorted = Array.from(rootCounts.entries()).sort(function (a, b) {
           return b[1] - a[1] || (a[0] < b[0] ? -1 : 1);
         });
-        // Recolor only on load/shuffle; toggles keep the assignment.
-        var missingColor = rootsSorted.some(function (e) { return !groupColors.has(e[0]); });
-        if (recolorSeed != null || missingColor) {
-          assignGroupColors(rootsSorted, recolorSeed);
+        // Recolor only on load/shuffle/import; toggles keep the assignment.
+        var colorMap = new Map(input.groupColors || []);
+        var missingColor = rootsSorted.some(function (e) { return !colorMap.has(e[0]); });
+        if (input.recolorSeed != null || missingColor) {
+          colorMap = assignGroupColorsPure(rootsSorted,
+            input.recolorSeed != null ? input.recolorSeed : (input.fallbackSeed || 0),
+            input.vaultKey || '');
         }
-        legendTotalGroups = rootsSorted.length;
-        legendData = rootsSorted.slice(0, 10).map(function (entry) {
-          return { root: entry[0], count: entry[1], color: groupColors.get(entry[0]) };
+        if (input.groupColorOverrides) {
+          // Exact imported assignment wins for groups it knows; groups
+          // it does not know keep their assigned color.
+          Object.keys(input.groupColorOverrides).forEach(function (root) {
+            if (colorMap.has(root)) colorMap.set(root, input.groupColorOverrides[root]);
+          });
+        }
+        var legend = rootsSorted.slice(0, 10).map(function (entry) {
+          return { root: entry[0], count: entry[1], color: colorMap.get(entry[0]) };
         });
 
-        // Tag nodes are all one color (white by default), whatever their group.
-        function tagColor() { return settings.tagColor; }
         // A note belongs to the group of its most-used root tag.
         function bestRootOf(note) {
           var best = null, bestCount = -1;
@@ -1351,41 +1511,37 @@
           });
           return best;
         }
-        function fileColor(note) {
-          var root = bestRootOf(note);
-          return root ? (groupColors.get(root) || '#8f959f') : '#8f959f';
-        }
 
         function getTagNode(tag) {
           var id = 'tag:' + tag;
-          var n = nodeById.get(id);
-          if (!n) {
-            n = {
+          var idx = nodeIndexById.get(id);
+          if (idx == null) {
+            idx = nodesOut.length;
+            nodeIndexById.set(id, idx);
+            nodesOut.push({
               id: id, type: 'tag', label: '#' + tag, tag: tag,
               path: '', tags: [], degree: 0,
-              color: tagColor(), root: rootOf(tag), group: rootOf(tag),
-              x: 0, y: 0, vx: 0, vy: 0
-            };
-            nodeById.set(id, n);
-            nodes.push(n);
+              // Tag nodes are all one color (white by default).
+              color: input.tagColor, root: rootOf(tag), group: rootOf(tag),
+              modified: null,
+              x: 0, y: 0, vx: 0, vy: 0, baseR: 0
+            });
           }
-          return n;
+          return idx;
         }
-        function addLink(a, b) {
-          links.push({ a: a, b: b });
-          a.degree++; b.degree++;
-          if (!neighbors.has(a)) neighbors.set(a, new Set());
-          if (!neighbors.has(b)) neighbors.set(b, new Set());
-          neighbors.get(a).add(b);
-          neighbors.get(b).add(a);
+        var tagFiles = new Map(); // tag node index -> [file node indexes]
+        function addLink(ai, bi) {
+          linksOut.push([ai, bi]);
+          nodesOut[ai].degree++;
+          nodesOut[bi].degree++;
         }
 
         // Cluster anchors: each root tag gets a spot on a ring, sized by count.
-        var totalNotes = Math.max(notes.length, 1);
+        var totalNotes = Math.max(noteList.length, 1);
         var ringR = Math.max(180, Math.sqrt(totalNotes) * 26);
         var anchors = new Map();
-        var angleCursor = hashStr(sourceName || 'vault') * Math.PI * 2;
-        var totalRootCount = Math.max(1, rootsSorted.reduce(function (s, e) { return s + e[1]; }, 0));
+        var angleCursor = hashStr(input.sourceName || 'vault') * Math.PI * 2;
+        var totalRootCount = Math.max(1, rootsSorted.reduce(function (sum, e) { return sum + e[1]; }, 0));
         rootsSorted.forEach(function (entry) {
           var share = entry[1] / totalRootCount;
           var span = Math.max(share, 0.012) * Math.PI * 2;
@@ -1395,31 +1551,27 @@
           angleCursor += span;
         });
 
-        notes.forEach(function (note, idx) {
-          if (!note.tags.length && !showUntagged) return;
+        var fileNodeIdx = new Array(noteList.length).fill(-1);
+        noteList.forEach(function (note, idx) {
+          if (!note.tags.length && !input.showUntagged) return;
+          var bestRoot = bestRootOf(note);
           var node = {
             id: 'file:' + note.path, type: 'file', label: note.name,
             path: note.path, tags: note.tags.slice(), degree: 0,
-            color: fileColor(note),
-            root: bestRootOf(note), group: bestRootOf(note),
-            x: 0, y: 0, vx: 0, vy: 0
+            color: bestRoot ? (colorMap.get(bestRoot) || '#8f959f') : '#8f959f',
+            root: bestRoot, group: bestRoot,
+            modified: (typeof note.modified === 'number' && isFinite(note.modified) && note.modified > 0)
+              ? note.modified : null,
+            x: 0, y: 0, vx: 0, vy: 0, baseR: 0
           };
-          nodeById.set(node.id, node);
-          nodes.push(node);
-          note._node = node;
+          fileNodeIdx[idx] = nodesOut.length;
+          nodeIndexById.set(node.id, nodesOut.length);
+          nodesOut.push(node);
 
           // Seed position near its main cluster anchor with deterministic jitter.
           var seed = hashStr(note.path);
           var seed2 = hashStr(note.path + '#y');
-          var anchor = null;
-          if (note.tags.length) {
-            var bestRoot = null, bestCount = -1;
-            note.tags.forEach(function (tag) {
-              var c = rootCounts.get(rootOf(tag)) || 0;
-              if (c > bestCount) { bestCount = c; bestRoot = rootOf(tag); }
-            });
-            anchor = anchors.get(bestRoot);
-          }
+          var anchor = bestRoot ? anchors.get(bestRoot) : null;
           if (anchor) {
             var spread = 60 + Math.sqrt(rootCounts.get(anchor.root) || 10) * 14;
             node.x = anchor.x + (seed - 0.5) * 2 * spread;
@@ -1430,17 +1582,20 @@
             node.x = Math.cos(ang) * rad;
             node.y = Math.sin(ang) * rad;
           }
-          void idx;
         });
 
         // Tag nodes + file->tag links (+ nested parent links).
         var parentLinked = new Set();
-        notes.forEach(function (note) {
-          var fileNode = note._node;
+        noteList.forEach(function (note, idx) {
+          var fileIdx = fileNodeIdx[idx];
           note.tags.forEach(function (tag) {
-            var tagNode = getTagNode(tag);
-            if (fileNode) addLink(fileNode, tagNode);
-            if (showNested) {
+            var tagIdx = getTagNode(tag);
+            if (fileIdx >= 0) {
+              addLink(fileIdx, tagIdx);
+              if (!tagFiles.has(tagIdx)) tagFiles.set(tagIdx, []);
+              tagFiles.get(tagIdx).push(fileIdx);
+            }
+            if (input.showNested) {
               var parts = tag.split('/');
               for (var i = parts.length - 1; i >= 1; i--) {
                 var child = parts.slice(0, i + 1).join('/');
@@ -1456,12 +1611,12 @@
         });
 
         // Seed tag nodes at the centroid of their files (or cluster anchor).
-        nodes.forEach(function (n) {
+        nodesOut.forEach(function (n, nIdx) {
           if (n.type !== 'tag') return;
-          var nb = neighbors.get(n);
+          var files = tagFiles.get(nIdx);
           var sx = 0, sy = 0, c = 0;
-          if (nb) nb.forEach(function (o) {
-            if (o.type === 'file') { sx += o.x; sy += o.y; c++; }
+          if (files) files.forEach(function (fi) {
+            sx += nodesOut[fi].x; sy += nodesOut[fi].y; c++;
           });
           if (c) { n.x = sx / c; n.y = sy / c; }
           else {
@@ -1473,35 +1628,458 @@
           n.y += (hashStr(n.id + '#y') - 0.5) * 30;
         });
 
-        if (preservePositions) {
-          nodes.forEach(function (n) {
-            var p = oldPos.get(n.id);
-            if (p) { n.x = p.x; n.y = p.y; }
-          });
-        }
-
         // Radius from degree.
-        nodes.forEach(function (n) {
+        nodesOut.forEach(function (n) {
           n.baseR = n.type === 'tag'
             ? Math.min(4.6 + Math.sqrt(n.degree) * 1.55, 17)
             : Math.min(3 + Math.sqrt(n.degree) * 0.95, 8.5);
         });
 
-        labelOrder = nodes.slice().sort(function (a, b) { return b.degree - a.degree; });
+        var labelOrderIdx = nodesOut.map(function (n, i) { return i; })
+          .sort(function (a, b) { return nodesOut[b].degree - nodesOut[a].degree; });
 
+        return {
+          nodes: nodesOut,
+          links: linksOut,
+          groupColors: Array.from(colorMap.entries()),
+          legendData: legend,
+          legendTotalGroups: rootsSorted.length,
+          rootsSorted: rootsSorted,
+          labelOrder: labelOrderIdx
+        };
+      }
+
+      /* Load-time build: sort parsed notes, fingerprint the vault,
+         pick its remembered color seed (or an imported one), then
+         build. Pure, so the worker and the fallback agree exactly. */
+      function buildLoadData(parsed, duplicates, options) {
+        var sorted = parsed.slice().sort(function (a, b) {
+          return a.path < b.path ? -1 : 1;
+        });
+        var key = computeVaultKeyFor(options.sourceName || '', sorted);
+        var pending = options.pendingImportColors || null;
+        var seed = (pending && pending.colorSeed != null)
+          ? pending.colorSeed
+          : ((options.colorSeeds && options.colorSeeds[key]) || 0);
+        var data = buildGraphData({
+          notes: sorted,
+          sourceName: options.sourceName || '',
+          showNested: options.showNested,
+          showUntagged: options.showUntagged,
+          tagColor: options.tagColor,
+          groupColors: [],
+          recolorSeed: seed,
+          fallbackSeed: seed,
+          vaultKey: key,
+          groupColorOverrides: pending ? pending.groupColors : null
+        });
+        data.notes = sorted;
+        data.vaultKey = key;
+        data.duplicates = duplicates || 0;
+        data.seedUsed = seed;
+        return data;
+      }
+
+      // Materialize a built graph (from the worker or the fallback)
+      // into the live node/link objects and refresh every readout.
+      function applyBuiltGraph(data, preservePositions) {
+        buildCount++;
+        var oldPos = null;
+        if (preservePositions) {
+          oldPos = new Map();
+          nodes.forEach(function (n) { oldPos.set(n.id, { x: n.x, y: n.y }); });
+        }
+        nodes = data.nodes;
+        links = data.links.map(function (pair) {
+          return { a: nodes[pair[0]], b: nodes[pair[1]] };
+        });
+        nodeById = new Map();
+        neighbors = new Map();
+        nodes.forEach(function (n) {
+          nodeById.set(n.id, n);
+          // Truncated labels are computed once per build, not per frame.
+          n.labelShort = truncateLabel(n.label, 42);
+          n.labelLong = truncateLabel(n.label, 60);
+        });
+        links.forEach(function (l) {
+          if (!neighbors.has(l.a)) neighbors.set(l.a, new Set());
+          if (!neighbors.has(l.b)) neighbors.set(l.b, new Set());
+          neighbors.get(l.a).add(l.b);
+          neighbors.get(l.b).add(l.a);
+        });
+        groupColors = new Map(data.groupColors);
+        legendData = data.legendData;
+        legendTotalGroups = data.legendTotalGroups;
+        lastRootsSorted = data.rootsSorted;
+        labelOrder = data.labelOrder.map(function (i) { return nodes[i]; });
+        notes.forEach(function (note) {
+          note._node = nodeById.get('file:' + note.path) || null;
+        });
+        if (oldPos) {
+          nodes.forEach(function (n) {
+            var p = oldPos.get(n.id);
+            if (p) { n.x = p.x; n.y = p.y; }
+          });
+        }
         // Re-resolve selection/search against the new node set.
         if (selectedNode) {
           selectedNode = nodeById.get(selectedNode.id) || null;
           if (selectedNode) showDetails(selectedNode); else hideDetails();
         }
         hoverNode = null;
-        updateSearchMatches();
-        updateStats();
+        recomputeExploreData();
+        renderExploreLists();
+        if (selectedNode) showDetails(selectedNode); // fresh community/orphan meta
+        refreshVisibility();
         renderLegend();
         canvas.setAttribute('aria-label',
           'Graph of ' + notes.length + ' markdown notes and ' +
           nodes.filter(function (n) { return n.type === 'tag'; }).length +
           ' tags, connected by shared tags.');
+        // Node count just changed: recalculate the effective DPR and
+        // canvas backing store for the new graph size.
+        resize();
+      }
+
+      function currentBuildInput(recolorSeed) {
+        return {
+          notes: notes.map(function (n) {
+            return { name: n.name, path: n.path, tags: n.tags, modified: n.modified || null };
+          }),
+          sourceName: sourceName,
+          showNested: showNested,
+          showUntagged: showUntagged,
+          tagColor: settings.tagColor,
+          groupColors: Array.from(groupColors.entries()),
+          recolorSeed: recolorSeed == null ? null : recolorSeed,
+          fallbackSeed: colorSeedFor(vaultKey),
+          vaultKey: vaultKey,
+          groupColorOverrides: null
+        };
+      }
+
+      // Main-thread build (fallback + the synchronous programmatic API).
+      function buildGraph(preservePositions, recolorSeed) {
+        applyBuiltGraph(buildGraphData(currentBuildInput(recolorSeed)),
+          preservePositions);
+      }
+
+      /* Color-only update: repaint note colors from groupColors and
+         refresh the legend/details/search dots. No rebuild, no node
+         movement, no simulation reheat. */
+      function applyGroupColors(updateUi) {
+        // Color-only repaint. In community mode note fills stay
+        // community-colored; the group assignment updates underneath
+        // and reappears exactly when community coloring turns off.
+        refreshNodeColors(updateUi);
+      }
+
+      /* ---------------- graph worker ----------------
+         Markdown parsing and graph construction run in a Web Worker
+         built from an inline Blob, so the page stays one file and
+         the UI stays responsive during a large parse. The worker
+         source is assembled from the very same function objects the
+         main thread uses, so results are identical by construction.
+         If workers/Blob workers are unavailable or blocked (older
+         browser, CSP), everything falls back to the main thread. */
+
+      function graphWorkerMain() {
+        var jobs = {};
+        self.onmessage = function (e) {
+          var msg = e.data || {};
+          try {
+            if (msg.type === 'ping') {
+              self.postMessage({ type: 'pong', jobId: msg.jobId });
+              return;
+            }
+            if (msg.type === 'begin') {
+              jobs[msg.jobId] = {
+                parsed: [], seenPaths: new Set(),
+                duplicates: 0, done: 0, parseMs: 0
+              };
+              return;
+            }
+            if (msg.type === 'cancel') { delete jobs[msg.jobId]; return; }
+            if (msg.type === 'batch') {
+              var job = jobs[msg.jobId];
+              if (!job) throw new Error('unknown load job');
+              var t0 = performance.now();
+              var batch = [];
+              msg.entries.forEach(function (entry) {
+                var tags = entry.tags ? entry.tags.slice()
+                                       : parseTags(entry.text || '');
+                var made = makeParsedNote(entry, tags, job.seenPaths);
+                if (made.duplicate) job.duplicates++;
+                job.parsed.push(made.note);
+                batch.push(made.note);
+              });
+              job.done += msg.entries.length;
+              job.parseMs += performance.now() - t0;
+              self.postMessage({
+                type: 'progress', jobId: msg.jobId, seq: msg.seq,
+                done: job.done, duplicates: job.duplicates,
+                parsedBatch: batch, parseMs: job.parseMs
+              });
+              return;
+            }
+            if (msg.type === 'build') {
+              var t1 = performance.now();
+              var data;
+              if (msg.input && msg.input.notes) {
+                data = buildGraphData(msg.input);
+              } else {
+                var loadJob = jobs[msg.jobId];
+                if (!loadJob) throw new Error('unknown load job');
+                data = buildLoadData(loadJob.parsed, loadJob.duplicates,
+                                     msg.options);
+                data.parseMs = loadJob.parseMs;
+                delete jobs[msg.jobId];
+              }
+              data.mode = 'worker';
+              data.buildMs = performance.now() - t1;
+              self.postMessage({ type: 'result', jobId: msg.jobId, data: data });
+              return;
+            }
+          } catch (err) {
+            self.postMessage({
+              type: 'error', jobId: msg.jobId, seq: msg.seq,
+              message: String((err && err.message) || err)
+            });
+          }
+        };
+      }
+
+      var graphWorker = null;
+      var graphWorkerReady = null;   // Promise<boolean>
+      var graphWorkerUnavailable = false;
+      var workerJobSeq = 0;
+      var pendingWorker = {};        // key -> {resolve, reject}
+
+      function workerSource() {
+        var fns = [
+          nfc, hashStr, rootOf, cleanTag, stripYamlComment, splitTopLevel,
+          addFrontmatterValue, parseFrontmatterTags, stripCodeBlocks,
+          stripInlineCode, parseTags, hueDist, assignGroupColorsPure,
+          computeVaultKeyFor, uniquePath, makeParsedNote,
+          buildGraphData, buildLoadData
+        ];
+        return 'var PRIMARY_COLORS = ' + JSON.stringify(PRIMARY_COLORS) + ';\n' +
+          fns.map(function (f) { return f.toString(); }).join('\n') +
+          '\n(' + graphWorkerMain.toString() + ')();';
+      }
+
+      function handleWorkerMessage(msg) {
+        var key = null;
+        if (msg.type === 'progress') key = msg.jobId + ':batch:' + msg.seq;
+        else if (msg.type === 'result') key = msg.jobId + ':build';
+        else if (msg.type === 'error') {
+          key = msg.seq != null ? msg.jobId + ':batch:' + msg.seq
+                                : msg.jobId + ':build';
+          if (!pendingWorker[key]) key = msg.jobId + ':build';
+        }
+        var pending = key && pendingWorker[key];
+        if (!pending) return;
+        delete pendingWorker[key];
+        if (msg.type === 'error') pending.reject(new Error(msg.message));
+        else pending.resolve(msg);
+      }
+
+      function ensureWorker() {
+        if (graphWorkerUnavailable) return Promise.resolve(false);
+        if (graphWorkerReady) return graphWorkerReady;
+        graphWorkerReady = new Promise(function (resolve) {
+          var settled = false;
+          var url = null;
+          function fail() {
+            if (settled) return;
+            settled = true;
+            graphWorkerUnavailable = true;
+            if (graphWorker) {
+              try { graphWorker.terminate(); } catch (e) { /* ignore */ }
+              graphWorker = null;
+            }
+            resolve(false);
+          }
+          try {
+            if (typeof Worker === 'undefined' || typeof Blob === 'undefined' ||
+                !window.URL || !URL.createObjectURL) {
+              fail();
+              return;
+            }
+            url = URL.createObjectURL(
+              new Blob([workerSource()], { type: 'text/javascript' }));
+            graphWorker = new Worker(url);
+          } catch (e) { fail(); return; }
+          var timer = setTimeout(fail, 3000);
+          graphWorker.onmessage = function (e) {
+            var msg = e.data || {};
+            if (msg.type === 'pong') {
+              if (!settled) {
+                settled = true;
+                clearTimeout(timer);
+                if (url) { try { URL.revokeObjectURL(url); } catch (err) { /* ignore */ } }
+                resolve(true);
+              }
+              return;
+            }
+            handleWorkerMessage(msg);
+          };
+          graphWorker.onerror = function () {
+            if (!settled) { clearTimeout(timer); fail(); return; }
+            // Worker died mid-job: reject everything in flight; the
+            // callers fall back to the main thread with the parsed
+            // notes they already hold.
+            graphWorkerUnavailable = true;
+            graphWorker = null;
+            Object.keys(pendingWorker).forEach(function (key) {
+              pendingWorker[key].reject(new Error('graph worker stopped'));
+              delete pendingWorker[key];
+            });
+          };
+          try {
+            graphWorker.postMessage({ type: 'ping', jobId: 0 });
+          } catch (e) { clearTimeout(timer); fail(); }
+        });
+        return graphWorkerReady;
+      }
+
+      function workerRequest(key, message) {
+        return new Promise(function (resolve, reject) {
+          pendingWorker[key] = { resolve: resolve, reject: reject };
+          try {
+            graphWorker.postMessage(message);
+          } catch (e) {
+            delete pendingWorker[key];
+            reject(e);
+          }
+        });
+      }
+
+      /* One load session: batches of extracted entries go to the
+         worker (parsed there, progress ack per batch) or, when no
+         worker is available, are parsed on the main thread. Either
+         way the parsed notes are mirrored here, so a worker failure
+         mid-load still finishes on the main thread with no loss. */
+      function createLoadSession(total, forceMainThread) {
+        var session = {
+          jobId: ++workerJobSeq,
+          seq: 0,
+          total: total,
+          done: 0,
+          parsed: [],
+          seenPaths: new Set(),
+          duplicates: 0,
+          parseMs: 0,
+          mode: forceMainThread ? 'main' : 'pending'
+        };
+        session.ready = forceMainThread
+          ? Promise.resolve(false)
+          : ensureWorker().then(function (ok) {
+              session.mode = ok ? 'worker' : 'main';
+              if (ok && graphWorker) {
+                try {
+                  graphWorker.postMessage({ type: 'begin', jobId: session.jobId });
+                } catch (e) { session.mode = 'main'; }
+              }
+              return ok;
+            });
+
+        function mainAddBatch(entries) {
+          var t0 = performance.now();
+          entries.forEach(function (entry) {
+            var tags = entry.tags ? entry.tags.slice()
+                                   : parseTags(entry.text || '');
+            var made = makeParsedNote(entry, tags, session.seenPaths);
+            if (made.duplicate) session.duplicates++;
+            session.parsed.push(made.note);
+          });
+          session.done += entries.length;
+          session.parseMs += performance.now() - t0;
+          return Promise.resolve();
+        }
+
+        session.addBatch = function (entries) {
+          if (!entries.length) return Promise.resolve();
+          return session.ready.then(function () {
+            if (session.mode !== 'worker') return mainAddBatch(entries);
+            var seq = ++session.seq;
+            return workerRequest(session.jobId + ':batch:' + seq, {
+              type: 'batch', jobId: session.jobId, seq: seq,
+              entries: entries.map(function (e) {
+                return { name: e.name, path: e.path, text: e.text, tags: e.tags,
+                         modified: e.modified || null };
+              })
+            }).then(function (msg) {
+              msg.parsedBatch.forEach(function (note) {
+                session.parsed.push(note);
+                session.seenPaths.add(note.path);
+              });
+              session.duplicates = msg.duplicates;
+              session.done = msg.done;
+              session.parseMs = msg.parseMs;
+            }).catch(function () {
+              // Worker failed on this batch: parse it here instead.
+              // Earlier batches are already mirrored in session.parsed.
+              session.mode = 'main';
+              return mainAddBatch(entries);
+            });
+          });
+        };
+
+        function mainBuild(options) {
+          var t0 = performance.now();
+          var data = buildLoadData(session.parsed, session.duplicates, options);
+          data.mode = 'main';
+          data.parseMs = session.parseMs;
+          data.buildMs = performance.now() - t0;
+          return data;
+        }
+
+        session.build = function (options) {
+          return session.ready.then(function () {
+            if (session.mode !== 'worker') return mainBuild(options);
+            return workerRequest(session.jobId + ':build', {
+              type: 'build', jobId: session.jobId, options: options
+            }).then(function (msg) { return msg.data; })
+              .catch(function () {
+                session.mode = 'main';
+                return mainBuild(options);
+              });
+          });
+        };
+
+        session.cancel = function () {
+          if (graphWorker && session.mode === 'worker') {
+            try {
+              graphWorker.postMessage({ type: 'cancel', jobId: session.jobId });
+            } catch (e) { /* ignore */ }
+          }
+        };
+        return session;
+      }
+
+      // Rebuild (toggles / reset / import) in the worker when possible.
+      // A generation counter keeps a stale result from overwriting a
+      // newer rebuild.
+      var rebuildGeneration = 0;
+      function rebuildGraphAsync(preservePositions, recolorSeed) {
+        var gen = ++rebuildGeneration;
+        var input = currentBuildInput(recolorSeed);
+        function apply(data) {
+          if (gen !== rebuildGeneration) return false;
+          applyBuiltGraph(data, preservePositions);
+          return true;
+        }
+        return ensureWorker().then(function (ok) {
+          if (!ok || !graphWorker) {
+            return apply(buildGraphData(input));
+          }
+          var jobId = ++workerJobSeq;
+          return workerRequest(jobId + ':build', {
+            type: 'build', jobId: jobId, input: input
+          }).then(function (msg) { return apply(msg.data); })
+            .catch(function () { return apply(buildGraphData(input)); });
+        });
       }
 
       function updateStats() {
@@ -1515,27 +2093,46 @@
         nodes.forEach(function (n) {
           if (n.type === 'tag') tagCount++; else shownNotes++;
         });
-        var untagged = notes.filter(function (n) { return !n.tags.length; }).length;
         var parts = [];
-        if (isFiltering()) {
-          // Clear result count for the active search filter (the
-          // keyword itself is already in the search box, and dropping
-          // the vault name keeps the pill readable on phones).
+        var onlySearch = isFiltering() && !timelineRange &&
+          communityFilter == null && !localGraph;
+        if (onlySearch) {
           parts.push('<b>' + fmt(searchMatchNotes) + '</b> ' +
             (searchMatchNotes === 1 ? 'note' : 'notes') + ', <b>' +
             fmt(searchMatchTags) + '</b> ' +
             (searchMatchTags === 1 ? 'tag' : 'tags') + ' match');
           parts.push('showing <b>' + fmt(visibleNodes.length) + '</b>/' +
             fmt(nodes.length) + ' nodes');
+        } else if (hasActiveFilter()) {
+          var labels = [];
+          if (localGraph) {
+            var center = nodeById.get(localGraph.centerId);
+            labels.push('local depth ' + localGraph.depth +
+              (center ? ' · ' + escapeHtml(center.label) : ''));
+          }
+          if (timelineRange) {
+            labels.push(escapeHtml(timelineBuckets[timelineRange.startIdx].label) +
+              ' – ' + escapeHtml(timelineBuckets[timelineRange.endIdx].label));
+          }
+          if (communityFilter != null) labels.push('community ' + communityFilter);
+          if (isFiltering()) {
+            labels.push('<b>' + fmt(searchMatchNotes + searchMatchTags) +
+              '</b> search matches');
+          }
+          parts.push(labels.join(' · '));
+          parts.push('showing <b>' + fmt(visibleNodes.length) + '</b>/' +
+            fmt(nodes.length) + ' nodes');
+          parts.push('<b>' + fmt(visibleLinks.length) + '</b> links');
         } else {
           if (sourceName) parts.push('<b>' + escapeHtml(sourceName) + '</b>');
           parts.push('<b>' + fmt(shownNotes) + '</b>' +
             (shownNotes !== notes.length ? ' of ' + fmt(notes.length) : '') + ' notes');
           parts.push('<b>' + fmt(tagCount) + '</b> tags');
           parts.push('<b>' + fmt(links.length) + '</b> links');
-          if (untagged) {
-            parts.push(fmt(untagged) + ' untagged' + (showUntagged ? '' : ' (hidden)'));
+          if (untaggedCount) {
+            parts.push(fmt(untaggedCount) + ' untagged' + (showUntagged ? '' : ' (hidden)'));
           }
+          if (orphanTags.length) parts.push(fmt(orphanTags.length) + ' orphan tags');
           if (!showNested) parts.push('nested links off');
         }
         el.innerHTML = parts.join(' · ');
@@ -1594,6 +2191,29 @@
 
       /* ---------------- simulation (Barnes–Hut repulsion) ---------------- */
 
+      /* Barnes-Hut quadtree invariants:
+         - A cell that contains the node being repelled is NEVER
+           approximated as one aggregate mass: its center of mass
+           includes the node itself, which would add a self-force
+           and corrupt the repulsion. Such cells are always opened
+           in the traversal, down to the leaves. Only cells not
+           containing the node may pass the theta test.
+         - A leaf holds a LIST of nodes. Coincident nodes (identical
+           coordinates) share a leaf instead of subdividing forever,
+           and at maximum depth every remaining node is stored in
+           that leaf, so no node's force contribution is ever lost.
+           Leaf forces are applied pairwise, node by node.
+         - Every node's mass is counted exactly once in the
+           aggregate (mass + center of mass) of each ancestor cell. */
+      var QUAD_MAX_DEPTH = 40;
+
+      function newQuadCell(x, y, size) {
+        return {
+          x: x, y: y, size: size,
+          cx: 0, cy: 0, mass: 0, children: null, nodes: null
+        };
+      }
+
       function buildQuadtree(list) {
         var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
         for (var i = 0; i < list.length; i++) {
@@ -1605,27 +2225,41 @@
         }
         if (!isFinite(minX)) return null;
         var size = Math.max(maxX - minX, maxY - minY, 1) + 2;
-        var root = {
-          x: minX - 1, y: minY - 1, size: size,
-          cx: 0, cy: 0, mass: 0, children: null, node: null
-        };
+        var root = newQuadCell(minX - 1, minY - 1, size);
         for (var j = 0; j < list.length; j++) insertQuad(root, list[j], 0);
         return root;
       }
 
       function insertQuad(cell, node, depth) {
+        // Aggregate first: this node counts once in every ancestor.
         cell.cx = (cell.cx * cell.mass + node.x) / (cell.mass + 1);
         cell.cy = (cell.cy * cell.mass + node.y) / (cell.mass + 1);
         cell.mass += 1;
-        if (depth > 40) return;
-        if (!cell.children && !cell.node) { cell.node = node; return; }
-        if (!cell.children) {
-          cell.children = [null, null, null, null];
-          if (cell.node) {
-            var existing = cell.node;
-            cell.node = null;
-            insertIntoChild(cell, existing, depth);
+        if (cell.children) { insertIntoChild(cell, node, depth); return; }
+        if (!cell.nodes || !cell.nodes.length) { cell.nodes = [node]; return; }
+        // Multi-node leaf: coincident nodes can never be separated
+        // by subdivision, and at max depth there is nowhere deeper
+        // to go. Keep them all here; repulsion handles the leaf
+        // pairwise, so none of their force is lost.
+        var coincident = true;
+        for (var i = 0; i < cell.nodes.length; i++) {
+          if (cell.nodes[i].x !== node.x || cell.nodes[i].y !== node.y) {
+            coincident = false;
+            break;
           }
+        }
+        if (coincident || depth >= QUAD_MAX_DEPTH) {
+          cell.nodes.push(node);
+          return;
+        }
+        // Subdivide: move the leaf's nodes down (their mass is
+        // already in this cell's aggregate; the children accumulate
+        // their own), then insert the new node.
+        var existing = cell.nodes;
+        cell.nodes = null;
+        cell.children = [null, null, null, null];
+        for (var j = 0; j < existing.length; j++) {
+          insertIntoChild(cell, existing[j], depth);
         }
         insertIntoChild(cell, node, depth);
       }
@@ -1635,42 +2269,74 @@
         var south = node.y >= cell.y + half;
         var idx = (south ? 2 : 0) + (east ? 1 : 0);
         if (!cell.children[idx]) {
-          cell.children[idx] = {
-            x: cell.x + (east ? half : 0), y: cell.y + (south ? half : 0),
-            size: half, cx: 0, cy: 0, mass: 0, children: null, node: null
-          };
+          cell.children[idx] = newQuadCell(
+            cell.x + (east ? half : 0), cell.y + (south ? half : 0), half);
         }
         insertQuad(cell.children[idx], node, depth + 1);
       }
 
+      // Deterministic separation direction for a coincident pair.
+      // Derived from the unordered pair of ids, so the force on
+      // each node is exactly opposite the force on the other and
+      // the pair pushes apart instead of sitting at zero force
+      // (or producing NaN from a zero distance).
+      function coincidentDir(n, m) {
+        var ordered = n.id < m.id;
+        var angle = hashStr(ordered ? n.id + '|' + m.id : m.id + '|' + n.id) * Math.PI * 2;
+        var sign = ordered ? 1 : -1;
+        return { x: Math.cos(angle) * sign, y: Math.sin(angle) * sign };
+      }
+
+      var repulsionStack = []; // reused across nodes/ticks: no per-node allocation
       function applyRepulsion(root, strength, list) {
         var theta = list.length > 4000 ? 1.15 : 0.9;
         var thetaSq = theta * theta;
         for (var i = 0; i < list.length; i++) {
           var n = list[i];
-          var stack = [root];
+          var stack = repulsionStack;
+          stack.length = 0;
+          stack.push(root);
           while (stack.length) {
             var cell = stack.pop();
             if (!cell || cell.mass === 0) continue;
-            var dx = n.x - cell.cx;
-            var dy = n.y - cell.cy;
-            var distSq = dx * dx + dy * dy;
             if (!cell.children) {
-              if (cell.node === n) continue;
-              if (distSq < 0.01) {
-                dx = (hashStr(n.id) - 0.5) * 2;
-                dy = (hashStr(n.id + 'r') - 0.5) * 2;
-                distSq = dx * dx + dy * dy + 0.01;
+              // Leaf: exact pairwise repulsion against every node
+              // it holds (one, or many when coincident / at max
+              // depth), skipping only the node itself.
+              if (!cell.nodes) continue;
+              for (var j = 0; j < cell.nodes.length; j++) {
+                var m = cell.nodes[j];
+                if (m === n) continue;
+                var dx = n.x - m.x;
+                var dy = n.y - m.y;
+                var distSq = dx * dx + dy * dy;
+                if (distSq < 0.01) {
+                  var dir = coincidentDir(n, m);
+                  dx = dir.x; dy = dir.y; distSq = 1;
+                }
+                var f = strength / (distSq + 60);
+                var d = Math.sqrt(distSq);
+                n.vx += (dx / d) * f;
+                n.vy += (dy / d) * f;
               }
-              var f1 = strength / (distSq + 60);
-              var d1 = Math.sqrt(distSq);
-              n.vx += (dx / d1) * f1;
-              n.vy += (dy / d1) * f1;
-            } else if (cell.size * cell.size < thetaSq * distSq) {
-              var f2 = strength * cell.mass / (distSq + 60);
-              var d2 = Math.sqrt(distSq) || 1;
-              n.vx += (dx / d2) * f2;
-              n.vy += (dy / d2) * f2;
+              continue;
+            }
+            var adx = n.x - cell.cx;
+            var ady = n.y - cell.cy;
+            var aDistSq = adx * adx + ady * ady;
+            // Never approximate a cell containing this node: its
+            // center of mass includes the node, so the aggregate
+            // would repel the node from itself. Always open it,
+            // whatever the theta criterion says. (Inclusive bounds:
+            // a node exactly on a shared edge opens both neighbours
+            // rather than risk approximating its own cell.)
+            if (cell.size * cell.size < thetaSq * aDistSq &&
+                !(n.x >= cell.x && n.x <= cell.x + cell.size &&
+                  n.y >= cell.y && n.y <= cell.y + cell.size)) {
+              var af = strength * cell.mass / (aDistSq + 60);
+              var ad = Math.sqrt(aDistSq) || 1;
+              n.vx += (adx / ad) * af;
+              n.vy += (ady / ad) * af;
             } else {
               for (var c = 0; c < 4; c++) if (cell.children[c]) stack.push(cell.children[c]);
             }
@@ -1678,6 +2344,8 @@
         }
       }
 
+      var collideGrid = new Map();
+      var collideBucketPool = [];
       function tick() {
         // Only the visible subgraph simulates while a search filter
         // is active; hidden nodes keep their positions untouched.
@@ -1718,23 +2386,40 @@
         // this stays cheap at vault scale).
         (function collide() {
           var cellSize = Math.max(26, 38 * settings.nodeSize);
-          var grid = new Map();
+          var grid = collideGrid;
+          grid.forEach(function (bucket) { bucket.length = 0; });
+          grid.clear();
+          function gridKey(gx, gy) {
+            // Numeric key for the normal coordinate range (string
+            // keys for thousands of nodes were a per-tick cost);
+            // far-flung coordinates fall back to a string key.
+            if (gx >= -32768 && gx < 32768 && gy >= -32768 && gy < 32768) {
+              return (gx + 32768) * 65536 + (gy + 32768);
+            }
+            return gx + ':' + gy;
+          }
           for (var ci = 0; ci < simNodes.length; ci++) {
             var cn = simNodes[ci];
-            var key = Math.floor(cn.x / cellSize) + ':' + Math.floor(cn.y / cellSize);
-            if (!grid.has(key)) grid.set(key, []);
-            grid.get(key).push(cn);
+            var key = gridKey(Math.floor(cn.x / cellSize),
+                              Math.floor(cn.y / cellSize));
+            var bucket0 = grid.get(key);
+            if (!bucket0) {
+              bucket0 = collideBucketPool.pop() || [];
+              grid.set(key, bucket0);
+            }
+            bucket0.push(cn);
           }
           for (var cj = 0; cj < simNodes.length; cj++) {
             var a2 = simNodes[cj];
             var gx = Math.floor(a2.x / cellSize), gy = Math.floor(a2.y / cellSize);
+            var ra = nodeRadius(a2);
             for (var ox = -1; ox <= 1; ox++) for (var oy = -1; oy <= 1; oy++) {
-              var bucket = grid.get((gx + ox) + ':' + (gy + oy));
+              var bucket = grid.get(gridKey(gx + ox, gy + oy));
               if (!bucket) continue;
               for (var bi = 0; bi < bucket.length; bi++) {
                 var b2 = bucket[bi];
                 if (b2 === a2) continue;
-                var minD = nodeRadius(a2) + nodeRadius(b2) + 1.5;
+                var minD = ra + nodeRadius(b2) + 1.5;
                 var dx2 = a2.x - b2.x, dy2 = a2.y - b2.y;
                 var dSq = dx2 * dx2 + dy2 * dy2;
                 if (dSq >= minD * minD) continue;
@@ -1749,6 +2434,11 @@
               }
             }
           }
+          grid.forEach(function (bucket) {
+            bucket.length = 0;
+            if (collideBucketPool.length < 4096) collideBucketPool.push(bucket);
+          });
+          grid.clear();
         })();
         // Integrate
         for (i = 0; i < simNodes.length; i++) {
@@ -1770,34 +2460,115 @@
 
       /* ---------------- rendering ---------------- */
 
+      /* Effective DPR by graph size: full quality (capped at 2) for
+         small graphs, 1.5 above 2,000 nodes, and 1 above 4,000
+         nodes, where the backing store would otherwise dominate the
+         frame cost. Recalculated on every graph build/load, window
+         resize, orientation change and devicePixelRatio change.
+         Only the backing store changes: CSS size, the view transform
+         and all hit-testing stay in CSS pixels, so coordinates are
+         identical at every DPR. */
+      function effectiveDpr() {
+        var device = window.devicePixelRatio || 1;
+        var cap = nodes.length > 4000 ? 1 : (nodes.length > 2000 ? 1.5 : 2);
+        return Math.min(device, cap);
+      }
       function resize() {
-        DPR = Math.min(window.devicePixelRatio || 1, nodes.length > 4000 ? 1.5 : 2);
-        W = window.innerWidth;
-        H = window.innerHeight;
-        canvas.width = Math.round(W * DPR);
-        canvas.height = Math.round(H * DPR);
-        bgGradient = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * 0.75);
-        bgGradient.addColorStop(0, '#101014');
-        bgGradient.addColorStop(1, '#050506');
+        var newW = window.innerWidth;
+        var newH = window.innerHeight;
+        var newDpr = effectiveDpr();
+        var backingW = Math.round(newW * newDpr);
+        var backingH = Math.round(newH * newDpr);
+        var changed = newW !== W || newH !== H || newDpr !== DPR ||
+          canvas.width !== backingW || canvas.height !== backingH;
+        W = newW; H = newH; DPR = newDpr;
+        canvas.style.width = W + 'px';
+        canvas.style.height = H + 'px';
+        if (changed) {
+          canvas.width = backingW;
+          canvas.height = backingH;
+          bgGradient = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * 0.75);
+          bgGradient.addColorStop(0, '#101014');
+          bgGradient.addColorStop(1, '#050506');
+        }
         needsDraw = true;
         ensureLoop();
         syncCardLayout();
+      }
+
+      // devicePixelRatio can change without a resize (moving the
+      // window between displays, browser zoom): watch it directly.
+      var dprMediaQuery = null;
+      function onDprChange() { resize(); watchDpr(); }
+      function watchDpr() {
+        if (!window.matchMedia) return;
+        if (dprMediaQuery && dprMediaQuery.removeEventListener) {
+          dprMediaQuery.removeEventListener('change', onDprChange);
+        }
+        dprMediaQuery = window.matchMedia(
+          '(resolution: ' + (window.devicePixelRatio || 1) + 'dppx)');
+        if (dprMediaQuery.addEventListener) {
+          dprMediaQuery.addEventListener('change', onDprChange);
+        }
+      }
+
+      /* Label text-width cache, keyed by font + text, LRU-bounded.
+         measureText per label per frame was a steady cost on large
+         graphs; widths only change with the font, so they cache
+         cleanly. Cleared when the text-size setting changes. */
+      var textWidthCache = new Map();
+      var textCacheHits = 0;
+      var textCacheMisses = 0;
+      var TEXT_CACHE_MAX = 6000;
+      function clearTextWidthCache() { textWidthCache.clear(); }
+      function measureLabelWidth(label, font) {
+        var key = font + '\n' + label;
+        var w = textWidthCache.get(key);
+        if (w != null) {
+          textCacheHits++;
+          textWidthCache.delete(key); // LRU refresh
+          textWidthCache.set(key, w);
+          return w;
+        }
+        textCacheMisses++;
+        w = ctx.measureText(label).width;
+        if (textWidthCache.size >= TEXT_CACHE_MAX) {
+          var it = textWidthCache.keys();
+          for (var i = 0; i < 1000; i++) {
+            var k = it.next();
+            if (k.done) break;
+            textWidthCache.delete(k.value);
+          }
+        }
+        textWidthCache.set(key, w);
+        return w;
       }
 
       function nodeRadius(n) { return n.baseR * settings.nodeSize; }
 
       // Group focus comes only from click/tap selection. Hover never
       // highlights a group — it only brightens the one hovered node.
+      var highlightCache = null;
+      var highlightCacheFor = null;
+      var highlightCacheVisible = null;
       function highlightSet() {
         var focus = selectedNode;
         if (!focus || !isNodeVisible(focus)) return null;
+        if (highlightCache && highlightCacheFor === focus &&
+            highlightCacheVisible === finalVisible) {
+          return highlightCache;
+        }
         var set = new Set();
         set.add(focus);
         var nb = neighbors.get(focus);
         if (nb) nb.forEach(function (o) { if (isNodeVisible(o)) set.add(o); });
+        highlightCache = set;
+        highlightCacheFor = focus;
+        highlightCacheVisible = finalVisible;
         return set;
       }
 
+      var labelRectPool = []; // reused label overlap rectangles
       function draw() {
         ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
         ctx.fillStyle = bgGradient || '#060607';
@@ -1821,81 +2592,147 @@
         var hl = highlightSet();
         var linkW = settings.linkThickness * 0.9 / Math.pow(scale, 0.7);
 
-        // Links: dim pass, normal pass, highlighted pass.
-        function strokeLinks(filter, style, width) {
+        // Links, batched into one path per style (dim / normal /
+        // highlighted), off-screen links culled. No per-link state
+        // changes and no closures in the loop.
+        var i, l;
+        if (hl) {
           ctx.beginPath();
-          var any = false;
-          for (var i = 0; i < drawLinks.length; i++) {
-            var l = drawLinks[i];
-            if (!filter(l)) continue;
+          var anyDim = false;
+          for (i = 0; i < drawLinks.length; i++) {
+            l = drawLinks[i];
+            if (l.a === focus || l.b === focus) continue;
             if ((l.a.x < vx0 && l.b.x < vx0) || (l.a.x > vx1 && l.b.x > vx1) ||
                 (l.a.y < vy0 && l.b.y < vy0) || (l.a.y > vy1 && l.b.y > vy1)) continue;
             ctx.moveTo(l.a.x, l.a.y);
             ctx.lineTo(l.b.x, l.b.y);
-            any = true;
+            anyDim = true;
           }
-          if (any) {
-            ctx.strokeStyle = style;
-            ctx.lineWidth = width;
+          if (anyDim) {
+            ctx.strokeStyle = 'rgba(160,168,185,0.05)';
+            ctx.lineWidth = linkW;
+            ctx.stroke();
+          }
+          ctx.beginPath();
+          var anyHl = false;
+          for (i = 0; i < drawLinks.length; i++) {
+            l = drawLinks[i];
+            if (!(l.a === focus || l.b === focus)) continue;
+            if ((l.a.x < vx0 && l.b.x < vx0) || (l.a.x > vx1 && l.b.x > vx1) ||
+                (l.a.y < vy0 && l.b.y < vy0) || (l.a.y > vy1 && l.b.y > vy1)) continue;
+            ctx.moveTo(l.a.x, l.a.y);
+            ctx.lineTo(l.b.x, l.b.y);
+            anyHl = true;
+          }
+          if (anyHl) {
+            ctx.strokeStyle = 'rgba(205,185,255,0.75)';
+            ctx.lineWidth = linkW * 1.7;
+            ctx.stroke();
+          }
+        } else {
+          ctx.beginPath();
+          var anyLink = false;
+          for (i = 0; i < drawLinks.length; i++) {
+            l = drawLinks[i];
+            if ((l.a.x < vx0 && l.b.x < vx0) || (l.a.x > vx1 && l.b.x > vx1) ||
+                (l.a.y < vy0 && l.b.y < vy0) || (l.a.y > vy1 && l.b.y > vy1)) continue;
+            ctx.moveTo(l.a.x, l.a.y);
+            ctx.lineTo(l.b.x, l.b.y);
+            anyLink = true;
+          }
+          if (anyLink) {
+            ctx.strokeStyle = 'rgba(165,173,190,0.17)';
+            ctx.lineWidth = linkW;
             ctx.stroke();
           }
         }
-        // Only links between visible nodes exist here: a search
-        // filter hides the rest outright instead of dimming them.
-        if (hl) {
-          strokeLinks(function (l) { return !(l.a === focus || l.b === focus); },
-            'rgba(160,168,185,0.05)', linkW);
-          strokeLinks(function (l) { return l.a === focus || l.b === focus; },
-            'rgba(205,185,255,0.75)', linkW * 1.7);
-        } else {
-          strokeLinks(function () { return true; }, 'rgba(165,173,190,0.17)', linkW);
-        }
 
-        // Nodes (visible subgraph only while searching).
-        var i, n, r;
+        // Nodes (visible subgraph only while searching). Fill style
+        // and alpha are only touched when they actually change, the
+        // tag outline color is computed once, and sub-pixel nodes on
+        // large zoomed-out graphs draw as rects instead of arcs.
+        var outline = tagOutlineColor();
+        var lastFill = null;
+        var lastAlpha = 1;
+        var tiny = scale < 0.35;
+        var n, r;
         for (i = 0; i < drawNodes.length; i++) {
           n = drawNodes[i];
           if (n.x < vx0 || n.x > vx1 || n.y < vy0 || n.y > vy1) continue;
           r = nodeRadius(n);
           if (n === hover) r *= 1.18;
-          ctx.globalAlpha = (hl && !hl.has(n)) ? 0.15 : 1;
+          var alpha = (hl && !hl.has(n)) ? 0.15 : 1;
+          if (alpha !== lastAlpha) { ctx.globalAlpha = alpha; lastAlpha = alpha; }
           if (n === hover) {
             // Soft halo so even a white tag node visibly brightens.
             ctx.beginPath();
             ctx.arc(n.x, n.y, r + 6 / scale, 0, Math.PI * 2);
             ctx.fillStyle = 'rgba(255,255,255,0.13)';
+            lastFill = null;
             ctx.fill();
+          }
+          if (n.color !== lastFill) { ctx.fillStyle = n.color; lastFill = n.color; }
+          if (tiny && n !== hover && r * scale < 1.6) {
+            ctx.fillRect(n.x - r, n.y - r, r * 2, r * 2);
+            continue;
           }
           ctx.beginPath();
           ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
-          ctx.fillStyle = n.color;
           ctx.fill();
           if (n === hover) {
             // Slight brighten of just this node — no group dimming,
             // no neighbour highlighting on hover.
             ctx.fillStyle = 'rgba(255,255,255,0.38)';
+            lastFill = null;
             ctx.fill();
             ctx.lineWidth = 1.6 / scale;
             ctx.strokeStyle = 'rgba(255,255,255,0.65)';
             ctx.stroke();
-          } else if (n.type === 'tag') {
-            ctx.lineWidth = 1.3 / scale;
-            ctx.strokeStyle = tagOutlineColor();
+          } else if (n.type === 'tag' && r * scale >= 1.6) {
+            // Community mode: tag fill stays the tag color, the ring
+            // carries the community color.
+            ctx.lineWidth = (colorByCommunity ? 2.4 : 1.3) / scale;
+            ctx.strokeStyle = colorByCommunity && n.communityColor
+              ? n.communityColor : outline;
             ctx.stroke();
           }
         }
-        ctx.globalAlpha = 1;
+        if (lastAlpha !== 1) ctx.globalAlpha = 1;
 
-        // Search match rings.
+        // Orphan tag rings (dashed amber), when highlighted.
+        if (highlightOrphans && orphanTagSet.size) {
+          ctx.lineWidth = 1.8 / scale;
+          ctx.strokeStyle = 'rgba(255,214,10,0.95)';
+          ctx.setLineDash([4 / scale, 3 / scale]);
+          ctx.beginPath();
+          var anyOrphan = false;
+          for (i = 0; i < drawNodes.length; i++) {
+            n = drawNodes[i];
+            if (n.type !== 'tag' || !orphanTagSet.has(n.tag)) continue;
+            if (n.x < vx0 || n.x > vx1 || n.y < vy0 || n.y > vy1) continue;
+            var orr = nodeRadius(n) + 5 / scale;
+            ctx.moveTo(n.x + orr, n.y);
+            ctx.arc(n.x, n.y, orr, 0, Math.PI * 2);
+            anyOrphan = true;
+          }
+          if (anyOrphan) ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        // Search match rings, one batched path.
         if (searchMatches.size) {
           ctx.lineWidth = 1.6 / scale;
           ctx.strokeStyle = 'rgba(138,92,246,0.95)';
+          ctx.beginPath();
+          var anyRing = false;
           searchMatches.forEach(function (m) {
+            if (!isNodeVisible(m)) return;
             if (m.x < vx0 || m.x > vx1 || m.y < vy0 || m.y > vy1) return;
-            ctx.beginPath();
-            ctx.arc(m.x, m.y, nodeRadius(m) + 4.5 / scale, 0, Math.PI * 2);
-            ctx.stroke();
+            var rr = nodeRadius(m) + 4.5 / scale;
+            ctx.moveTo(m.x + rr, m.y);
+            ctx.arc(m.x, m.y, rr, 0, Math.PI * 2);
+            anyRing = true;
           });
+          if (anyRing) ctx.stroke();
         }
         // Selected ring (accent, so it reads whatever the tag color is).
         if (focus) {
@@ -1910,36 +2747,42 @@
         var zoomLevel = Math.log2(scale);
         var labelAlpha = clamp(0.88 + (zoomLevel - settings.textFade) * 0.55, 0, 1);
         var fontWorld = 12 * settings.textSize / Math.pow(scale, 0.62);
-        ctx.font = '500 ' + fontWorld.toFixed(2) + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+        var labelFont = '500 ' + fontWorld.toFixed(2) + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+        ctx.font = labelFont;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
 
         if (labelAlpha > 0.03) {
           var cap = drawNodes.length > 4000 ? 320 : 520;
-          var drawnRects = [];
+          var rectCount = 0;
           ctx.fillStyle = 'rgba(232,235,242,' + (labelAlpha * (hl ? 0.95 : 0.82)).toFixed(3) + ')';
           var shown = 0;
+          var labelDy = 3.5 * settings.textSize / Math.pow(scale, 0.62);
           // labelOrder is pre-sorted by degree at build time: no
           // per-frame sort, and important labels win overlap checks.
+          // Widths come from the cache; rects are pooled.
           for (i = 0; i < labelOrder.length && shown < cap; i++) {
             n = labelOrder[i];
             if (n === focus || n === hover) continue;
             if (!isNodeVisible(n)) continue;
             if (n.x < vx0 || n.x > vx1 || n.y < vy0 || n.y > vy1) continue;
             if (hl && !hl.has(n)) continue;
-            var label = truncateLabel(n.label, 42);
-            var ly = n.y + nodeRadius(n) + 3.5 * settings.textSize / Math.pow(scale, 0.62);
-            // Skip labels that would sit on top of an already-drawn one.
-            var lw = ctx.measureText(label).width;
-            var rect = { x0: n.x - lw / 2, x1: n.x + lw / 2, y0: ly, y1: ly + fontWorld };
+            var label = n.labelShort || n.label;
+            var ly = n.y + nodeRadius(n) + labelDy;
+            var lw = measureLabelWidth(label, labelFont);
+            var x0 = n.x - lw / 2, x1 = n.x + lw / 2;
+            var y1 = ly + fontWorld;
             var overlaps = false;
-            for (var ri = 0; ri < drawnRects.length; ri++) {
-              var r2 = drawnRects[ri];
-              if (rect.x0 < r2.x1 && rect.x1 > r2.x0 &&
-                  rect.y0 < r2.y1 && rect.y1 > r2.y0) { overlaps = true; break; }
+            for (var ri = 0; ri < rectCount; ri++) {
+              var r2 = labelRectPool[ri];
+              if (x0 < r2.x1 && x1 > r2.x0 &&
+                  ly < r2.y1 && y1 > r2.y0) { overlaps = true; break; }
             }
             if (overlaps) continue;
-            drawnRects.push(rect);
+            var rect = labelRectPool[rectCount];
+            if (!rect) { rect = {}; labelRectPool[rectCount] = rect; }
+            rect.x0 = x0; rect.x1 = x1; rect.y0 = ly; rect.y1 = y1;
+            rectCount++;
             ctx.fillText(label, n.x, ly);
             shown++;
           }
@@ -1951,7 +2794,7 @@
           ctx.font = '600 ' + (fontWorld * 1.12).toFixed(2) + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
           ctx.lineWidth = 3.5 / Math.pow(scale, 0.62);
           ctx.strokeStyle = 'rgba(5,5,7,0.9)';
-          var fl = truncateLabel(node.label, 60);
+          var fl = node.labelLong || node.label;
           var fy = node.y + fr + 4 * settings.textSize / Math.pow(scale, 0.62);
           ctx.strokeText(fl, node.x, fy);
           ctx.fillStyle = '#ffffff';
@@ -2053,14 +2896,14 @@
         // Robust bounds: a few far-flung untagged notes should not
         // shrink the whole graph to a dot in the middle. A filtered
         // subgraph fits exactly, so every result stays on screen.
-        if (!isFiltering() && fitNodes.length > 100) {
+        if (!hasActiveFilter() && fitNodes.length > 100) {
           var xs = fitNodes.map(function (n) { return n.x; }).sort(function (a, b) { return a - b; });
           var ys = fitNodes.map(function (n) { return n.y; }).sort(function (a, b) { return a - b; });
           var lo = Math.floor(fitNodes.length * 0.01);
           var hi = Math.min(fitNodes.length - 1, Math.ceil(fitNodes.length * 0.99));
           minX = xs[lo]; maxX = xs[hi]; minY = ys[lo]; maxY = ys[hi];
         }
-        if (isFiltering()) {
+        if (hasActiveFilter()) {
           // Room for labels below the lowest result node.
           minX -= 24; maxX += 24; minY -= 24; maxY += 30;
         }
@@ -2099,6 +2942,7 @@
         } else {
           hideDetails();
         }
+        updateLocalUI();
         requestDraw();
       }
 
@@ -2108,8 +2952,13 @@
       // filter first; a visible search result keeps the filter.
       function focusNode(node) {
         if (!node) return;
-        if (isFiltering() && !isNodeVisible(node)) {
-          setSearch('', false, { fit: false });
+        if (!isNodeVisible(node)) {
+          // Reaching a hidden node (legend, orphan list, tag chip)
+          // clears the filters hiding it; a visible search result
+          // keeps every active filter.
+          var hadFilter = hasActiveFilter();
+          clearAllFilters({ fit: false });
+          if (hadFilter) toast('Filters cleared to show ' + node.label);
         }
         userMovedView = true;
         selectNode(node, true);
@@ -2125,6 +2974,10 @@
           meta.textContent = node.path + ' · ' + node.degree +
             (node.degree === 1 ? ' tag' : ' tags');
           if (!node.tags.length) meta.textContent += ' · no tags found';
+          if (node.modified) meta.textContent += ' · modified ' + fmtDate(node.modified);
+          if (node.community != null) {
+            meta.textContent += ' · community ' + node.community;
+          }
           node.tags.forEach(function (tag) {
             tagsWrap.appendChild(makeTagChip(tag));
           });
@@ -2143,7 +2996,10 @@
             });
             if (hit) inclusive++;
           });
-          meta.textContent = 'Tag · ' + fmt(noteCount) +
+          meta.textContent = 'Tag' +
+            (orphanTagSet.has(node.tag) ? ' · orphan tag' : '') +
+            (node.community != null ? ' · community ' + node.community : '') +
+            ' · ' + fmt(noteCount) +
             (noteCount === 1 ? ' note' : ' notes') + ' directly' +
             (inclusive !== noteCount
               ? ' · ' + fmt(inclusive) + ' including nested tags' : '') +
@@ -2153,6 +3009,7 @@
           });
         }
         $('details').classList.add('show');
+        updateLocalUI();
         syncCardLayout();
       }
 
@@ -2208,77 +3065,9 @@
       // only the links between visible nodes. Clearing the keyword
       // restores the full graph, including any prior click focus.
       function updateSearchMatches(opts) {
-        opts = opts || {};
-        searchMatches = new Set();
-        searchResultNodes = [];
-        searchTotal = 0;
-        searchMatchNotes = 0;
-        searchMatchTags = 0;
-        var q = nfc(searchQuery).trim().toLowerCase();
-        if (!q) {
-          searchVisible = null;
-          visibleNodes = nodes.slice();
-          visibleLinks = links.slice();
-          $('searchEmpty').classList.remove('show');
-          syncDetailsWithFilter();
-          renderSearchResults();
-          updateStats();
-          if (opts.fit && nodes.length) {
-            fitView(true); reheat(0.3);
-            pendingRefit = true; userMovedView = false;
-          }
-          requestDraw();
-          return;
-        }
-        var scored = [];
-        nodes.forEach(function (n) {
-          if (!nodeMatches(n, q)) return;
-          var label = nfc(n.label).toLowerCase();
-          var score = label === q ? 0 : (label.indexOf(q) === 0 ? 1 : 2);
-          scored.push({ node: n, score: score });
-          searchMatches.add(n);
-          if (n.type === 'tag') searchMatchTags++; else searchMatchNotes++;
-        });
-        searchTotal = scored.length;
-        scored.sort(function (a, b) {
-          return a.score - b.score || b.node.degree - a.node.degree;
-        });
-        searchResultNodes = scored.slice(0, 8).map(function (x) { return x.node; });
-        searchActiveIdx = searchResultNodes.length ? 0 : -1;
-
-        searchVisible = new Set(searchMatches);
-        searchMatches.forEach(function (n) {
-          var nb = neighbors.get(n);
-          if (nb) nb.forEach(function (o) { searchVisible.add(o); });
-        });
-        visibleNodes = nodes.filter(function (n) { return searchVisible.has(n); });
-        visibleLinks = links.filter(function (l) {
-          return searchVisible.has(l.a) && searchVisible.has(l.b);
-        });
-        if (hoverNode && !isNodeVisible(hoverNode)) {
-          hoverNode = null;
-          canvas.classList.remove('hover-node');
-        }
-
-        var emptyEl = $('searchEmpty');
-        if (!searchTotal && nodes.length) {
-          $('searchEmptyText').innerHTML =
-            'No notes or tags match <b>“' + escapeHtml(searchQuery.trim()) +
-            '”</b>. The graph is filtered to search results, so nothing is shown.';
-          emptyEl.classList.add('show');
-        } else {
-          emptyEl.classList.remove('show');
-        }
-        syncDetailsWithFilter();
-        renderSearchResults();
-        updateStats();
-        if (opts.fit && visibleNodes.length) {
-          fitView(true); reheat(0.35);
-          // Refit once the subgraph settles, unless the user takes
-          // over the view in the meantime.
-          pendingRefit = true; userMovedView = false;
-        }
-        requestDraw();
+        // Search now composes with timeline/community/local through
+        // the shared visibility pipeline.
+        refreshVisibility(opts || {});
       }
 
       function cancelSearchDebounce() {
@@ -2406,8 +3195,1051 @@
         $('searchInput').focus();
       });
       $('clearSearchEmptyBtn').addEventListener('click', function () {
-        setSearch('');
+        if (this.dataset.mode === 'all') clearAllFilters();
+        else setSearch('');
       });
+
+      /* ---------------- explore: local graph, communities,
+         orphan tags, timeline, graph export ----------------
+         All of these compose through refreshVisibility(): timeline,
+         search, community isolation and the local graph each narrow
+         the visible set, and exports always use that final set. */
+
+      function refreshNodeColors(updateUi) {
+        nodes.forEach(function (n) {
+          if (n.type === 'tag') {
+            // Tag nodes always keep the chosen tag color. In
+            // community mode they get a community-colored ring
+            // instead of a community fill (stated in the UI).
+            n.color = settings.tagColor;
+          } else if (colorByCommunity && n.communityColor) {
+            n.color = n.communityColor;
+          } else {
+            n.color = n.group ? (groupColors.get(n.group) || '#8f959f') : '#8f959f';
+          }
+        });
+        legendData.forEach(function (item) {
+          item.color = groupColors.get(item.root);
+        });
+        if (updateUi !== false) {
+          renderLegend();
+          if (selectedNode) showDetails(selectedNode);
+          renderSearchResults();
+        }
+        requestDraw();
+      }
+
+      /* Community detection: deterministic label propagation on
+         the note-tag graph. Every node starts with its own label;
+         in id order, each node adopts the most frequent label
+         among its neighbours (ties break toward the smallest
+         label). Label propagation suits this bipartite
+         graph: notes sharing hub tags converge on one label instead
+         of being split between the hubs. Same graph, same result. */
+      function communityColorFor(index) {
+        if (index < PRIMARY_COLORS.length) return PRIMARY_COLORS[index].hex;
+        var hue = Math.round((index * 137.508) % 360);
+        return 'hsl(' + hue + ', 90%, 60%)';
+      }
+      function detectCommunities() {
+        communities = [];
+        communityByNodeId = new Map();
+        if (!nodes.length) return;
+        var sorted = nodes.slice().sort(function (a, b) {
+          return a.id < b.id ? -1 : (a.id > b.id ? 1 : 0);
+        });
+        var label = new Map();
+        sorted.forEach(function (n) { label.set(n, n.id); });
+        for (var pass = 0; pass < 50; pass++) {
+          var changed = false;
+          sorted.forEach(function (n) {
+            var nb = neighbors.get(n);
+            if (!nb || !nb.size) return;
+            var counts = new Map();
+            nb.forEach(function (o) {
+              var l = label.get(o);
+              counts.set(l, (counts.get(l) || 0) + 1);
+            });
+            var best = label.get(n);
+            var bestCount = 0;
+            Array.from(counts.keys()).sort().forEach(function (l) {
+              if (counts.get(l) > bestCount) {
+                best = l;
+                bestCount = counts.get(l);
+              }
+            });
+            if (best !== label.get(n)) {
+              label.set(n, best);
+              changed = true;
+            }
+          });
+          if (!changed) break;
+        }
+        var groups = new Map();
+        sorted.forEach(function (n) {
+          var l = label.get(n);
+          if (!groups.has(l)) groups.set(l, []);
+          groups.get(l).push(n);
+        });
+        var groupList = Array.from(groups.values()).sort(function (a, b) {
+          if (b.length !== a.length) return b.length - a.length;
+          return a[0].id < b[0].id ? -1 : 1;
+        });
+        groupList.forEach(function (members, idx) {
+          var id = idx + 1;
+          var color = communityColorFor(idx);
+          var noteCount = 0, tagCount = 0, topTag = null, topDegree = -1;
+          members.forEach(function (n) {
+            n.community = id;
+            n.communityColor = color;
+            communityByNodeId.set(n.id, id);
+            if (n.type === 'tag') {
+              tagCount++;
+              if (n.degree > topDegree) { topDegree = n.degree; topTag = n.tag; }
+            } else noteCount++;
+          });
+          communities.push({
+            id: id, label: 'Community ' + id, color: color,
+            size: members.length, notes: noteCount, tags: tagCount,
+            topTag: topTag,
+            nodeIds: members.map(function (n) { return n.id; })
+          });
+        });
+        // Keep an isolation across rebuilds by following a member.
+        if (communityFilterRepId) {
+          communityFilter = communityByNodeId.get(communityFilterRepId) || null;
+          if (!communityFilter) communityFilterRepId = null;
+        } else if (communityFilter &&
+                   !communities.some(function (c) { return c.id === communityFilter; })) {
+          communityFilter = null;
+        }
+      }
+
+      function computeOrphans() {
+        var byTag = new Map();
+        untaggedCount = 0;
+        notes.forEach(function (note) {
+          if (!note.tags.length) untaggedCount++;
+          note.tags.forEach(function (tag) {
+            var entry = byTag.get(tag);
+            if (!entry) { entry = { tag: tag, count: 0, note: note }; byTag.set(tag, entry); }
+            entry.count++;
+          });
+        });
+        orphanTags = Array.from(byTag.values())
+          .filter(function (e) { return e.count === 1; })
+          .sort(function (a, b) { return a.tag < b.tag ? -1 : 1; })
+          .map(function (e) {
+            return { tag: e.tag, noteName: e.note.name, notePath: e.note.path };
+          });
+        orphanTagSet = new Set(orphanTags.map(function (o) { return o.tag; }));
+      }
+
+      function fmtDate(ms) {
+        if (!ms) return 'no date';
+        return new Date(ms).toLocaleDateString('en-GB',
+          { day: 'numeric', month: 'short', year: 'numeric' });
+      }
+      function bucketStartOf(ms, unit) {
+        var d = new Date(ms);
+        if (unit === 'day') return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+        if (unit === 'week') {
+          var monday = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+          monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+          return monday.getTime();
+        }
+        if (unit === 'month') return new Date(d.getFullYear(), d.getMonth(), 1).getTime();
+        if (unit === 'quarter') {
+          return new Date(d.getFullYear(), Math.floor(d.getMonth() / 3) * 3, 1).getTime();
+        }
+        return new Date(d.getFullYear(), 0, 1).getTime();
+      }
+      function bucketNext(start, unit) {
+        var d = new Date(start);
+        if (unit === 'day') d.setDate(d.getDate() + 1);
+        else if (unit === 'week') d.setDate(d.getDate() + 7);
+        else if (unit === 'month') d.setMonth(d.getMonth() + 1);
+        else if (unit === 'quarter') d.setMonth(d.getMonth() + 3);
+        else d.setFullYear(d.getFullYear() + 1);
+        return d.getTime();
+      }
+      function bucketLabel(start, unit) {
+        var d = new Date(start);
+        if (unit === 'year') return String(d.getFullYear());
+        if (unit === 'quarter') {
+          return 'Q' + (Math.floor(d.getMonth() / 3) + 1) + ' ' + d.getFullYear();
+        }
+        if (unit === 'month') {
+          return d.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
+        }
+        return fmtDate(start);
+      }
+      function computeTimeline() {
+        var oldRange = timelineRange;
+        timelineBuckets = [];
+        timelineMin = null; timelineMax = null;
+        timelineDatedNotes = 0; timelineUndatedNotes = 0;
+        timelineUsable = false;
+        var dated = [];
+        nodes.forEach(function (n) {
+          if (n.type !== 'file') return;
+          if (typeof n.modified === 'number' && n.modified > 0) dated.push(n.modified);
+          else timelineUndatedNotes++;
+        });
+        timelineDatedNotes = dated.length;
+        if (!dated.length) { timelineRange = null; return; }
+        timelineMin = Math.min.apply(null, dated);
+        timelineMax = Math.max.apply(null, dated);
+        if (timelineMin === timelineMax) { timelineRange = null; return; }
+        var spanDays = (timelineMax - timelineMin) / 86400000;
+        var monthSpan = (new Date(timelineMax).getFullYear() -
+          new Date(timelineMin).getFullYear()) * 12 +
+          new Date(timelineMax).getMonth() - new Date(timelineMin).getMonth() + 1;
+        var unit = spanDays <= 31 ? 'day'
+          : spanDays <= 62 ? 'week'
+          : monthSpan <= 36 ? 'month'
+          : monthSpan <= 72 ? 'quarter' : 'year';
+        var start = bucketStartOf(timelineMin, unit);
+        var guard = 0;
+        while (start <= timelineMax && guard++ < 80) {
+          var end = bucketNext(start, unit);
+          timelineBuckets.push({
+            start: start, end: end, unit: unit,
+            label: bucketLabel(start, unit), count: 0
+          });
+          start = end;
+        }
+        dated.forEach(function (ms) {
+          for (var i = 0; i < timelineBuckets.length; i++) {
+            if (ms >= timelineBuckets[i].start && ms < timelineBuckets[i].end) {
+              timelineBuckets[i].count++;
+              break;
+            }
+          }
+        });
+        timelineUsable = timelineBuckets.length >= 2;
+        if (!timelineUsable) { timelineRange = null; return; }
+        if (oldRange) {
+          var sIdx = -1, eIdx = -1;
+          timelineBuckets.forEach(function (b, i) {
+            if (b.end > oldRange.start && b.start <= oldRange.end) {
+              if (sIdx === -1) sIdx = i;
+              eIdx = i;
+            }
+          });
+          if (sIdx === -1 || (sIdx === 0 && eIdx === timelineBuckets.length - 1)) {
+            timelineRange = null;
+          } else {
+            setTimelineRangeIndices(sIdx, eIdx, true);
+          }
+        }
+      }
+      function setTimelineRangeIndices(startIdx, endIdx, silent) {
+        if (!timelineUsable || !timelineBuckets.length) {
+          timelineRange = null;
+          return;
+        }
+        startIdx = clamp(Math.round(startIdx), 0, timelineBuckets.length - 1);
+        endIdx = clamp(Math.round(endIdx), 0, timelineBuckets.length - 1);
+        if (startIdx > endIdx) { var t = startIdx; startIdx = endIdx; endIdx = t; }
+        if (startIdx === 0 && endIdx === timelineBuckets.length - 1) {
+          timelineRange = null;
+        } else {
+          timelineRange = {
+            startIdx: startIdx, endIdx: endIdx,
+            start: timelineBuckets[startIdx].start,
+            end: timelineBuckets[endIdx].end - 1
+          };
+        }
+        if (!silent) refreshVisibility({ fit: false, reheat: 0.2 });
+      }
+
+      function recomputeExploreData() {
+        detectCommunities();
+        computeOrphans();
+        computeTimeline();
+        refreshNodeColors(false);
+      }
+      function resetExploreForLoad() {
+        localGraph = null;
+        communityFilter = null;
+        communityFilterRepId = null;
+        timelineRange = null;
+      }
+
+      function intersectSets(sets) {
+        var active = sets.filter(Boolean);
+        if (!active.length) return null;
+        var out = new Set(active[0]);
+        for (var i = 1; i < active.length; i++) {
+          out.forEach(function (n) { if (!active[i].has(n)) out.delete(n); });
+        }
+        return out;
+      }
+
+      // The one visibility pipeline. Every filter change funnels
+      // through here so search/local/timeline/community compose and
+      // stats, details, drawing, hit-testing and exports all read
+      // the same final visible set.
+      function refreshVisibility(opts) {
+        opts = opts || {};
+        // 1. Timeline: notes in range + tags still having visible notes.
+        timelineVisible = null;
+        timelineVisibleNotes = 0;
+        if (timelineRange) {
+          timelineVisible = new Set();
+          var visibleTags = new Set();
+          nodes.forEach(function (n) {
+            if (n.type !== 'file') return;
+            if (typeof n.modified === 'number' &&
+                n.modified >= timelineRange.start &&
+                n.modified <= timelineRange.end) {
+              timelineVisible.add(n);
+              timelineVisibleNotes++;
+              n.tags.forEach(function (tag) {
+                var parts = tag.split('/');
+                for (var i = 1; i <= parts.length; i++) {
+                  visibleTags.add(parts.slice(0, i).join('/'));
+                }
+              });
+            }
+          });
+          nodes.forEach(function (n) {
+            if (n.type === 'tag' && visibleTags.has(n.tag)) timelineVisible.add(n);
+          });
+        } else {
+          nodes.forEach(function (n) { if (n.type === 'file') timelineVisibleNotes++; });
+        }
+
+        // 2. Search: matches + direct neighbours, within the timeline set.
+        searchMatches = new Set();
+        searchResultNodes = [];
+        searchTotal = 0;
+        searchMatchNotes = 0;
+        searchMatchTags = 0;
+        searchVisible = null;
+        var q = nfc(searchQuery).trim().toLowerCase();
+        if (q) {
+          var scored = [];
+          nodes.forEach(function (n) {
+            if (timelineVisible && !timelineVisible.has(n)) return;
+            if (!nodeMatches(n, q)) return;
+            var label = nfc(n.label).toLowerCase();
+            var score = label === q ? 0 : (label.indexOf(q) === 0 ? 1 : 2);
+            scored.push({ node: n, score: score });
+            searchMatches.add(n);
+            if (n.type === 'tag') searchMatchTags++; else searchMatchNotes++;
+          });
+          searchTotal = scored.length;
+          scored.sort(function (a, b) {
+            return a.score - b.score || b.node.degree - a.node.degree;
+          });
+          searchResultNodes = scored.slice(0, 8).map(function (x) { return x.node; });
+          searchActiveIdx = searchResultNodes.length ? 0 : -1;
+          searchVisible = new Set(searchMatches);
+          searchMatches.forEach(function (n) {
+            var nb = neighbors.get(n);
+            if (nb) nb.forEach(function (o) {
+              if (!timelineVisible || timelineVisible.has(o)) searchVisible.add(o);
+            });
+          });
+        }
+
+        // 3. Community isolation.
+        communityVisible = null;
+        if (communityFilter != null) {
+          communityVisible = new Set(nodes.filter(function (n) {
+            return n.community === communityFilter;
+          }));
+        }
+
+        // 4. Local graph: BFS from the centre within the set above.
+        // If another filter hides the centre, the local graph exits
+        // instead of showing an empty, confusing canvas.
+        localVisible = null;
+        var base = intersectSets([timelineVisible, searchVisible, communityVisible]);
+        if (localGraph) {
+          var center = nodeById.get(localGraph.centerId);
+          if (!center || (base && !base.has(center))) {
+            localGraph = null;
+          } else {
+            localVisible = new Set([center]);
+            var frontier = [center];
+            for (var d = 0; d < localGraph.depth; d++) {
+              var next = [];
+              frontier.forEach(function (n) {
+                var nb = neighbors.get(n);
+                if (!nb) return;
+                nb.forEach(function (o) {
+                  if (localVisible.has(o)) return;
+                  if (base && !base.has(o)) return;
+                  localVisible.add(o);
+                  next.push(o);
+                });
+              });
+              frontier = next;
+            }
+          }
+        }
+
+        finalVisible = intersectSets([base, localVisible]);
+        visibleNodes = finalVisible
+          ? nodes.filter(function (n) { return finalVisible.has(n); })
+          : nodes.slice();
+        visibleLinks = finalVisible
+          ? links.filter(function (l) {
+              return finalVisible.has(l.a) && finalVisible.has(l.b);
+            })
+          : links.slice();
+        if (hoverNode && !isNodeVisible(hoverNode)) {
+          hoverNode = null;
+          canvas.classList.remove('hover-node');
+        }
+
+        var emptyEl = $('searchEmpty');
+        if (nodes.length && !visibleNodes.length && hasActiveFilter()) {
+          var onlySearch = isFiltering() && !timelineRange &&
+            communityFilter == null && !localGraph;
+          $('searchEmptyText').innerHTML = (isFiltering() && !searchTotal)
+            ? 'No notes or tags match <b>“' + escapeHtml(searchQuery.trim()) +
+              '”</b>. The graph is filtered to search results, so nothing is shown.'
+            : 'No nodes match the current filters, so nothing is shown.';
+          $('clearSearchEmptyBtn').textContent =
+            onlySearch ? 'Clear search' : 'Clear filters';
+          $('clearSearchEmptyBtn').dataset.mode = onlySearch ? 'search' : 'all';
+          emptyEl.classList.add('show');
+        } else {
+          emptyEl.classList.remove('show');
+        }
+        syncDetailsWithFilter();
+        renderSearchResults();
+        updateStats();
+        updateExploreUI();
+        if (opts.fit && visibleNodes.length) {
+          fitView(true);
+          reheat(opts.reheat == null ? 0.35 : opts.reheat);
+          pendingRefit = true;
+          userMovedView = false;
+        } else if (opts.reheat) {
+          reheat(opts.reheat);
+        }
+        requestDraw();
+      }
+
+      function clearAllFilters(opts) {
+        opts = opts || {};
+        cancelSearchDebounce();
+        searchQuery = '';
+        $('searchInput').value = '';
+        $('clearSearchBtn').classList.remove('show');
+        searchDropdownOpen = false;
+        timelineRange = null;
+        communityFilter = null;
+        communityFilterRepId = null;
+        localGraph = null;
+        refreshVisibility({ fit: opts.fit !== false, reheat: 0.3 });
+      }
+
+      /* ---- local graph ---- */
+      function enterLocalGraph(depth, centerNode) {
+        var center = centerNode || selectedNode;
+        if (!center) {
+          toast('Select a note or tag first, then choose a local graph depth.', 4500);
+          return false;
+        }
+        if (!localGraph) {
+          localGraph = {
+            centerId: center.id, depth: depth,
+            prevView: { scale: view.scale, ox: view.ox, oy: view.oy },
+            prevSelectedId: center.id,
+            prevUserMovedView: userMovedView
+          };
+        } else {
+          localGraph.centerId = center.id;
+          localGraph.depth = depth;
+        }
+        selectedNode = center;
+        showDetails(center);
+        refreshVisibility({ fit: true, reheat: 0.35 });
+        return true;
+      }
+      function exitLocalGraph(restore) {
+        if (!localGraph) return false;
+        var prev = localGraph;
+        localGraph = null;
+        pendingRefit = false;
+        refreshVisibility({ fit: false });
+        if (restore !== false) {
+          var center = nodeById.get(prev.prevSelectedId);
+          if (center) selectNode(center, false);
+          if (prev.prevView) {
+            animateView(prev.prevView.scale, prev.prevView.ox, prev.prevView.oy);
+          }
+          userMovedView = prev.prevUserMovedView;
+        }
+        updateExploreUI();
+        return true;
+      }
+      function setLocalDepth(depth) {
+        if (localGraph && selectedNode &&
+            selectedNode.id !== localGraph.centerId) {
+          return enterLocalGraph(depth, selectedNode); // re-centre
+        }
+        if (localGraph) {
+          localGraph.depth = depth;
+          refreshVisibility({ fit: true, reheat: 0.3 });
+          return true;
+        }
+        return enterLocalGraph(depth);
+      }
+
+      /* ---- explore UI ---- */
+      function renderCommunityList() {
+        var wrap = $('communityList');
+        wrap.innerHTML = '';
+        if (!communities.length) return;
+        communities.slice(0, 50).forEach(function (c) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'explore-item';
+          btn.dataset.community = String(c.id);
+          btn.setAttribute('aria-pressed',
+            communityFilter === c.id ? 'true' : 'false');
+          btn.title = 'Isolate ' + c.label + ' (click again to show all)';
+          btn.innerHTML = '<span class="dot" style="background:' +
+            escapeHtml(c.color) + '"></span>' +
+            '<span class="explore-name">' + escapeHtml(c.label) +
+            '<span class="explore-sub">' + fmt(c.notes) + ' notes · ' +
+            fmt(c.tags) + ' tags' +
+            (c.topTag ? ' · #' + escapeHtml(c.topTag) : '') + '</span></span>' +
+            '<span class="explore-count">' + fmt(c.size) + '</span>';
+          btn.addEventListener('click', function () {
+            if (window.innerWidth <= 900) setSettingsOpen(false);
+            if (communityFilter === c.id) {
+              communityFilter = null;
+              communityFilterRepId = null;
+              refreshVisibility({ fit: true, reheat: 0.3 });
+            } else {
+              communityFilter = c.id;
+              communityFilterRepId = c.nodeIds[0] || null;
+              refreshVisibility({ fit: true, reheat: 0.3 });
+              toast(c.label + ' isolated · ' + fmt(visibleNodes.length) +
+                ' nodes. Click it again to show all.');
+            }
+          });
+          wrap.appendChild(btn);
+        });
+        if (communities.length > 50) {
+          var more = document.createElement('div');
+          more.className = 'legend-more';
+          more.textContent = 'Showing 50 of ' + fmt(communities.length) +
+            ' communities (largest first).';
+          wrap.appendChild(more);
+        }
+      }
+      function renderOrphanList() {
+        var wrap = $('orphanList');
+        wrap.innerHTML = '';
+        orphanTags.slice(0, 100).forEach(function (o) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'explore-item';
+          btn.title = 'Focus #' + o.tag + ' in the graph';
+          btn.innerHTML = '<span class="dot" style="background:' +
+            escapeHtml(settings.tagColor) + ';border:2px solid ' +
+            escapeHtml(groupColors.get(rootOf(o.tag)) || '#8f959f') + '"></span>' +
+            '<span class="explore-name">#' + escapeHtml(o.tag) +
+            '<span class="explore-sub">only in ' + escapeHtml(o.noteName) +
+            '</span></span><span class="explore-count">1</span>';
+          btn.addEventListener('click', function () {
+            var node = nodeById.get('tag:' + o.tag);
+            if (node) focusNode(node);
+            if (window.innerWidth <= 900) setSettingsOpen(false);
+          });
+          wrap.appendChild(btn);
+        });
+        if (orphanTags.length > 100) {
+          var more = document.createElement('div');
+          more.className = 'legend-more';
+          more.textContent = 'Showing 100 of ' + fmt(orphanTags.length) +
+            ' orphan tags. Search a tag to jump to any other.';
+          wrap.appendChild(more);
+        }
+      }
+      function renderTimelineUI() {
+        var hist = $('timelineHistogram');
+        hist.innerHTML = '';
+        var maxCount = timelineBuckets.reduce(function (m, b) {
+          return Math.max(m, b.count);
+        }, 0);
+        timelineBuckets.forEach(function (b, i) {
+          var bar = document.createElement('div');
+          bar.className = 'timeline-bar';
+          bar.dataset.index = String(i);
+          bar.style.height = maxCount
+            ? Math.max(8, Math.round(b.count / maxCount * 100)) + '%' : '8%';
+          bar.title = b.label + ': ' + fmt(b.count) +
+            (b.count === 1 ? ' note' : ' notes');
+          hist.appendChild(bar);
+        });
+        var maxIdx = Math.max(0, timelineBuckets.length - 1);
+        ['timelineStart', 'timelineEnd'].forEach(function (id) {
+          var input = $(id);
+          input.min = '0';
+          input.max = String(maxIdx);
+          input.disabled = !timelineUsable;
+        });
+        $('timelineStartRow').hidden = !timelineUsable;
+        $('timelineEndRow').hidden = !timelineUsable;
+        hist.style.display = timelineUsable ? '' : 'none';
+      }
+      function renderExploreLists() {
+        renderCommunityList();
+        renderOrphanList();
+        renderTimelineUI();
+      }
+      function updateLocalUI() {
+        var center = localGraph ? nodeById.get(localGraph.centerId) : null;
+        var activeDepth = localGraph &&
+          (!selectedNode || selectedNode.id === localGraph.centerId)
+          ? localGraph.depth : null;
+        document.querySelectorAll('.local-depth-btn, .details-local-depth-btn')
+          .forEach(function (btn) {
+            btn.setAttribute('aria-pressed',
+              activeDepth === Number(btn.dataset.depth) ? 'true' : 'false');
+            btn.disabled = !selectedNode && !localGraph;
+          });
+        $('exitLocalBtn').hidden = !localGraph;
+        $('detailsExitLocalBtn').hidden = !localGraph;
+        $('detailsLocalLabel').textContent = localGraph && center
+          ? 'Local graph · ' + center.label + ' · depth ' + localGraph.depth
+          : 'Local graph';
+        $('localStatus').innerHTML = localGraph && center
+          ? 'Showing <b>' + fmt(visibleNodes.length) + '</b> nodes within depth <b>' +
+            localGraph.depth + '</b> of <b>' + escapeHtml(center.label) +
+            '</b>. Exit restores the full graph and your previous view.'
+          : (selectedNode
+              ? 'Selected: <b>' + escapeHtml(selectedNode.label) +
+                '</b>. Choose a depth to enter its local graph.'
+              : 'No local graph active. Select a note or tag first.');
+      }
+      function updateExploreUI() {
+        updateLocalUI();
+        $('communityColorToggle').setAttribute('aria-pressed',
+          colorByCommunity ? 'true' : 'false');
+        $('orphanHighlightToggle').setAttribute('aria-pressed',
+          highlightOrphans ? 'true' : 'false');
+        if (!notes.length) {
+          $('communityStatus').textContent = 'Load a vault to detect communities.';
+          $('orphanStatus').textContent =
+            'Load a vault to find tags used by only one note.';
+          $('timelineStatus').textContent = 'Load a vault to see its timeline.';
+        } else {
+          var isolated = communityFilter != null
+            ? communities.filter(function (c) { return c.id === communityFilter; })[0]
+            : null;
+          $('communityStatus').innerHTML =
+            '<b>' + fmt(communities.length) + '</b> ' +
+            (communities.length === 1 ? 'community' : 'communities') +
+            ' detected' +
+            (isolated ? ' · isolating <b>' + escapeHtml(isolated.label) +
+              '</b> (' + fmt(visibleNodes.length) + ' nodes shown)' : '') +
+            (colorByCommunity ? ' · coloring by community' : '') + '.';
+          $('orphanStatus').innerHTML =
+            '<b>' + fmt(orphanTags.length) + '</b> orphan ' +
+            (orphanTags.length === 1 ? 'tag' : 'tags') +
+            ' (used by only one note) · <b>' + fmt(untaggedCount) +
+            '</b> untagged ' + (untaggedCount === 1 ? 'note' : 'notes') + '.';
+          if (!timelineDatedNotes) {
+            $('timelineStatus').textContent =
+              'No modified dates were available for these notes, so there is no timeline to filter by.';
+          } else if (!timelineUsable) {
+            $('timelineStatus').textContent =
+              'All ' + fmt(timelineDatedNotes) + ' dated notes share the same modified date (' +
+              fmtDate(timelineMin) + '), so a date range would not filter anything.';
+          } else if (timelineRange) {
+            $('timelineStatus').innerHTML =
+              '<b>' + escapeHtml(timelineBuckets[timelineRange.startIdx].label) +
+              '</b> to <b>' +
+              escapeHtml(timelineBuckets[timelineRange.endIdx].label) +
+              '</b> · showing <b>' + fmt(timelineVisibleNotes) + '</b> of ' +
+              fmt(timelineDatedNotes + timelineUndatedNotes) + ' notes' +
+              (timelineUndatedNotes
+                ? ' (' + fmt(timelineUndatedNotes) + ' undated hidden)' : '') + '.';
+          } else {
+            $('timelineStatus').innerHTML =
+              'All dates · <b>' + fmt(timelineVisibleNotes) + '</b> notes · ' +
+              escapeHtml(fmtDate(timelineMin)) + ' to ' +
+              escapeHtml(fmtDate(timelineMax)) +
+              (timelineUndatedNotes
+                ? ' · ' + fmt(timelineUndatedNotes) + ' undated' : '') + '.';
+          }
+        }
+        // Timeline sliders, labels, histogram highlight.
+        var startIdx = timelineRange ? timelineRange.startIdx : 0;
+        var endIdx = timelineRange ? timelineRange.endIdx
+          : Math.max(0, timelineBuckets.length - 1);
+        if (timelineUsable) {
+          $('timelineStart').value = String(startIdx);
+          $('timelineEnd').value = String(endIdx);
+          $('timelineStartVal').textContent = timelineBuckets[startIdx].label;
+          $('timelineEndVal').textContent = timelineBuckets[endIdx].label;
+        }
+        document.querySelectorAll('#timelineHistogram .timeline-bar')
+          .forEach(function (bar) {
+            var i = Number(bar.dataset.index);
+            bar.classList.toggle('outside',
+              !!timelineRange && (i < startIdx || i > endIdx));
+          });
+        $('timelineResetBtn').hidden = !timelineRange;
+        // Community list pressed state.
+        document.querySelectorAll('#communityList .explore-item')
+          .forEach(function (btn) {
+            btn.setAttribute('aria-pressed',
+              Number(btn.dataset.community) === communityFilter
+                ? 'true' : 'false');
+          });
+        var canExport = visibleNodes.length > 0;
+        ['exportSvgBtn', 'exportPngBtn', 'exportJsonBtn'].forEach(function (id) {
+          $(id).disabled = !canExport;
+        });
+      }
+
+      document.querySelectorAll('.local-depth-btn, .details-local-depth-btn')
+        .forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            if (setLocalDepth(Number(btn.dataset.depth)) &&
+                window.innerWidth <= 900 &&
+                btn.classList.contains('local-depth-btn')) {
+              setSettingsOpen(false); // show the local graph, not the sheet
+            }
+          });
+        });
+      $('exitLocalBtn').addEventListener('click', function () {
+        exitLocalGraph(true);
+        if (window.innerWidth <= 900) setSettingsOpen(false);
+      });
+      $('detailsExitLocalBtn').addEventListener('click', function () { exitLocalGraph(true); });
+      $('communityColorToggle').addEventListener('click', function () {
+        colorByCommunity = !colorByCommunity;
+        savePrefs();
+        // Recolor only: group colors are untouched underneath, so
+        // turning this off restores them exactly. No rebuild.
+        refreshNodeColors();
+        updateExploreUI();
+        toast(colorByCommunity
+          ? 'Coloring notes by community · tag nodes keep the tag color'
+          : 'Group colors restored');
+      });
+      $('orphanHighlightToggle').addEventListener('click', function () {
+        highlightOrphans = !highlightOrphans;
+        savePrefs();
+        updateExploreUI();
+        requestDraw();
+      });
+      $('timelineStart').addEventListener('input', function () {
+        var s = Number(this.value);
+        var e = Number($('timelineEnd').value);
+        setTimelineRangeIndices(Math.min(s, e), e, false);
+      });
+      $('timelineEnd').addEventListener('input', function () {
+        var s = Number($('timelineStart').value);
+        var e = Number(this.value);
+        setTimelineRangeIndices(s, Math.max(s, e), false);
+      });
+      $('timelineStart').addEventListener('change', function () {
+        if (visibleNodes.length) { fitView(true); pendingRefit = true; userMovedView = false; }
+      });
+      $('timelineEnd').addEventListener('change', function () {
+        if (visibleNodes.length) { fitView(true); pendingRefit = true; userMovedView = false; }
+      });
+      $('timelineResetBtn').addEventListener('click', function () {
+        timelineRange = null;
+        refreshVisibility({ fit: true, reheat: 0.3 });
+      });
+
+      /* ---- graph export (visible graph only) ---- */
+      function exportBounds(pad) {
+        var list = activeNodes();
+        if (!list.length) return null;
+        var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        list.forEach(function (n) {
+          var r = nodeRadius(n);
+          minX = Math.min(minX, n.x - r);
+          minY = Math.min(minY, n.y - r);
+          maxX = Math.max(maxX, n.x + r);
+          maxY = Math.max(maxY, n.y + r);
+        });
+        pad = pad == null ? 48 : pad;
+        // Room for centred labels under the lowest / edge nodes.
+        var labelPad = pad;
+        list.forEach(function (n) {
+          var half = Math.min(220,
+            n.label.length * 12 * settings.textSize * 0.34 + 10);
+          if (half > labelPad) labelPad = half;
+        });
+        var bottomPad = pad + 12 * settings.textSize + 8;
+        return {
+          minX: minX - labelPad, minY: minY - pad,
+          maxX: maxX + labelPad, maxY: maxY + bottomPad,
+          width: (maxX - minX) + labelPad * 2,
+          height: (maxY - minY) + pad + bottomPad
+        };
+      }
+      function activeFilterSummary() {
+        var center = localGraph ? nodeById.get(localGraph.centerId) : null;
+        return {
+          search: searchQuery.trim() || null,
+          localGraph: localGraph ? {
+            centerId: localGraph.centerId,
+            centerLabel: center ? center.label : null,
+            depth: localGraph.depth
+          } : null,
+          timeline: timelineRange ? {
+            start: new Date(timelineRange.start).toISOString(),
+            end: new Date(timelineRange.end).toISOString()
+          } : null,
+          community: communityFilter,
+          colorByCommunity: colorByCommunity,
+          highlightOrphans: highlightOrphans,
+          showNested: showNested,
+          showUntagged: showUntagged
+        };
+      }
+      function graphExportJSON() {
+        var list = activeNodes();
+        var listLinks = activeLinks();
+        return {
+          app: 'GraphMD',
+          version: 1,
+          kind: 'graph',
+          exportedAt: new Date().toISOString(),
+          source: sourceName || null,
+          counts: {
+            notes: list.filter(function (n) { return n.type === 'file'; }).length,
+            tags: list.filter(function (n) { return n.type === 'tag'; }).length,
+            nodes: list.length,
+            links: listLinks.length,
+            totalNotes: notes.length,
+            totalNodes: nodes.length,
+            totalLinks: links.length,
+            orphanTags: orphanTags.length,
+            untaggedNotes: untaggedCount,
+            communities: communities.length
+          },
+          activeFilters: activeFilterSummary(),
+          nodes: list.map(function (n) {
+            return {
+              id: n.id,
+              label: n.label,
+              type: n.type === 'file' ? 'note' : 'tag',
+              path: n.type === 'file' ? n.path : null,
+              tags: n.type === 'file' ? n.tags.slice() : [n.tag],
+              group: n.group || null,
+              community: n.community == null ? null : n.community,
+              modified: (typeof n.modified === 'number' && n.modified > 0)
+                ? new Date(n.modified).toISOString() : null,
+              position: { x: Math.round(n.x * 100) / 100, y: Math.round(n.y * 100) / 100 },
+              degree: n.degree,
+              color: n.color
+            };
+          }),
+          links: listLinks.map(function (l) {
+            return { source: l.a.id, target: l.b.id };
+          })
+        };
+      }
+      function graphExportSVG() {
+        var list = activeNodes();
+        var listLinks = activeLinks();
+        var b = exportBounds(48);
+        if (!b) return '';
+        var fontSize = 12 * settings.textSize;
+        var out = [];
+        out.push('<?xml version="1.0" encoding="UTF-8"?>');
+        out.push('<svg xmlns="http://www.w3.org/2000/svg" width="' +
+          Math.round(b.width) + '" height="' + Math.round(b.height) +
+          '" viewBox="' + b.minX.toFixed(2) + ' ' + b.minY.toFixed(2) + ' ' +
+          b.width.toFixed(2) + ' ' + b.height.toFixed(2) + '">');
+        out.push('<title>GraphMD graph' +
+          (sourceName ? ' — ' + escapeHtml(sourceName) : '') + '</title>');
+        out.push('<defs><radialGradient id="bg" cx="50%" cy="50%" r="75%">' +
+          '<stop offset="0%" stop-color="#101014"/>' +
+          '<stop offset="100%" stop-color="#050506"/></radialGradient></defs>');
+        out.push('<rect x="' + b.minX.toFixed(2) + '" y="' + b.minY.toFixed(2) +
+          '" width="' + b.width.toFixed(2) + '" height="' + b.height.toFixed(2) +
+          '" fill="url(#bg)"/>');
+        listLinks.forEach(function (l) {
+          out.push('<line x1="' + l.a.x.toFixed(2) + '" y1="' + l.a.y.toFixed(2) +
+            '" x2="' + l.b.x.toFixed(2) + '" y2="' + l.b.y.toFixed(2) +
+            '" stroke="#a5adbe" stroke-opacity="0.28" stroke-width="' +
+            (settings.linkThickness * 0.9).toFixed(2) + '"/>');
+        });
+        list.forEach(function (n) {
+          var r = nodeRadius(n);
+          if (highlightOrphans && n.type === 'tag' && orphanTagSet.has(n.tag)) {
+            out.push('<circle cx="' + n.x.toFixed(2) + '" cy="' + n.y.toFixed(2) +
+              '" r="' + (r + 5).toFixed(2) +
+              '" fill="none" stroke="#ffd60a" stroke-width="1.8" stroke-dasharray="4 3"/>');
+          }
+          var stroke = '';
+          if (n.type === 'tag') {
+            stroke = ' stroke="' + escapeHtml(
+              colorByCommunity && n.communityColor ? n.communityColor : tagOutlineColor()) +
+              '" stroke-width="' + (colorByCommunity ? 2.4 : 1.3) + '"';
+          }
+          out.push('<circle cx="' + n.x.toFixed(2) + '" cy="' + n.y.toFixed(2) +
+            '" r="' + r.toFixed(2) + '" fill="' + escapeHtml(n.color) + '"' + stroke + '/>');
+          if (selectedNode === n) {
+            out.push('<circle cx="' + n.x.toFixed(2) + '" cy="' + n.y.toFixed(2) +
+              '" r="' + (r + 4).toFixed(2) +
+              '" fill="none" stroke="#a78bfa" stroke-width="2"/>');
+          }
+        });
+        list.forEach(function (n) {
+          out.push('<text x="' + n.x.toFixed(2) + '" y="' +
+            (n.y + nodeRadius(n) + 3.5).toFixed(2) +
+            '" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" ' +
+            'font-size="' + fontSize.toFixed(2) + '" font-weight="500" ' +
+            'fill="#e8ebf2" fill-opacity="0.88" text-anchor="middle" ' +
+            'dominant-baseline="hanging">' + escapeHtml(n.label) + '</text>');
+        });
+        out.push('</svg>');
+        return out.join('\n') + '\n';
+      }
+      function graphExportPNGCanvas() {
+        var list = activeNodes();
+        var listLinks = activeLinks();
+        var b = exportBounds(48);
+        if (!b) return null;
+        // 2x the fitted graph, capped so a huge vault cannot ask
+        // for a gigapixel canvas.
+        var scale = Math.min(2, 4096 / b.width, 4096 / b.height);
+        var off = document.createElement('canvas');
+        off.width = Math.max(1, Math.round(b.width * scale));
+        off.height = Math.max(1, Math.round(b.height * scale));
+        var c = off.getContext('2d');
+        var grad = c.createRadialGradient(
+          off.width / 2, off.height / 2, 0,
+          off.width / 2, off.height / 2,
+          Math.max(off.width, off.height) * 0.75);
+        grad.addColorStop(0, '#101014');
+        grad.addColorStop(1, '#050506');
+        c.fillStyle = grad;
+        c.fillRect(0, 0, off.width, off.height);
+        c.setTransform(scale, 0, 0, scale, -b.minX * scale, -b.minY * scale);
+        c.beginPath();
+        listLinks.forEach(function (l) {
+          c.moveTo(l.a.x, l.a.y);
+          c.lineTo(l.b.x, l.b.y);
+        });
+        c.strokeStyle = 'rgba(165,173,190,0.28)';
+        c.lineWidth = settings.linkThickness * 0.9;
+        c.stroke();
+        var outline = tagOutlineColor();
+        list.forEach(function (n) {
+          var r = nodeRadius(n);
+          if (highlightOrphans && n.type === 'tag' && orphanTagSet.has(n.tag)) {
+            c.beginPath();
+            c.setLineDash([4, 3]);
+            c.arc(n.x, n.y, r + 5, 0, Math.PI * 2);
+            c.strokeStyle = '#ffd60a';
+            c.lineWidth = 1.8;
+            c.stroke();
+            c.setLineDash([]);
+          }
+          c.beginPath();
+          c.arc(n.x, n.y, r, 0, Math.PI * 2);
+          c.fillStyle = n.color;
+          c.fill();
+          if (n.type === 'tag') {
+            c.lineWidth = colorByCommunity ? 2.4 : 1.3;
+            c.strokeStyle = colorByCommunity && n.communityColor
+              ? n.communityColor : outline;
+            c.stroke();
+          }
+          if (selectedNode === n) {
+            c.beginPath();
+            c.arc(n.x, n.y, r + 4, 0, Math.PI * 2);
+            c.strokeStyle = '#a78bfa';
+            c.lineWidth = 2;
+            c.stroke();
+          }
+        });
+        var fontSize = 12 * settings.textSize;
+        c.font = '500 ' + fontSize + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+        c.textAlign = 'center';
+        c.textBaseline = 'top';
+        c.fillStyle = 'rgba(232,235,242,0.88)';
+        list.forEach(function (n) {
+          c.fillText(n.label, n.x, n.y + nodeRadius(n) + 3.5);
+        });
+        return off;
+      }
+      function downloadBlob(blob, filename, message) {
+        try {
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement('a');
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+          toast(message);
+          return true;
+        } catch (e) {
+          toast('Could not download ' + filename + ' in this browser.', 6000);
+          return false;
+        }
+      }
+      $('exportSvgBtn').addEventListener('click', function () {
+        if (!visibleNodes.length) { toast('Load a vault first, then export its graph.'); return; }
+        downloadBlob(new Blob([graphExportSVG()], { type: 'image/svg+xml' }),
+          'graphmd-graph.svg',
+          'Graph exported to graphmd-graph.svg · ' + fmt(visibleNodes.length) + ' nodes');
+      });
+      $('exportJsonBtn').addEventListener('click', function () {
+        if (!visibleNodes.length) { toast('Load a vault first, then export its graph.'); return; }
+        downloadBlob(new Blob(
+          [JSON.stringify(graphExportJSON(), null, 2) + '\n'],
+          { type: 'application/json' }),
+          'graphmd-graph.json',
+          'Graph exported to graphmd-graph.json · ' + fmt(visibleNodes.length) + ' nodes');
+      });
+      $('exportPngBtn').addEventListener('click', function () {
+        if (!visibleNodes.length) { toast('Load a vault first, then export its graph.'); return; }
+        var off = graphExportPNGCanvas();
+        if (!off) return;
+        var done = function (blob) {
+          if (blob) {
+            downloadBlob(blob, 'graphmd-graph.png',
+              'Graph exported to graphmd-graph.png · ' +
+              fmt(off.width) + '×' + fmt(off.height));
+          } else {
+            toast('Could not render the PNG in this browser.', 6000);
+          }
+        };
+        if (off.toBlob) off.toBlob(done, 'image/png');
+        else {
+          try {
+            var dataUrl = off.toDataURL('image/png');
+            var a = document.createElement('a');
+            a.href = dataUrl;
+            a.download = 'graphmd-graph.png';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            toast('Graph exported to graphmd-graph.png · ' +
+              fmt(off.width) + '×' + fmt(off.height));
+          } catch (e) {
+            toast('Could not render the PNG in this browser.', 6000);
+          }
+        }
+      });
+      renderExploreLists();
+      updateExploreUI();
+
 
       /* ---------------- settings panel ---------------- */
 
@@ -2447,6 +4279,7 @@
         input.addEventListener('input', function () {
           settings[cfg.id] = parseFloat(input.value);
           valEl.textContent = cfg.format(settings[cfg.id]);
+          if (cfg.id === 'textSize') clearTextWidthCache();
           savePrefs();
           if (cfg.force) reheat(0.32);
           else requestDraw();
@@ -2455,8 +4288,11 @@
       $('tagColor').value = settings.tagColor;
       $('nestedToggle').setAttribute('aria-pressed', showNested ? 'true' : 'false');
       $('untaggedToggle').setAttribute('aria-pressed', showUntagged ? 'true' : 'false');
+      $('communityColorToggle').setAttribute('aria-pressed', colorByCommunity ? 'true' : 'false');
+      $('orphanHighlightToggle').setAttribute('aria-pressed', highlightOrphans ? 'true' : 'false');
 
       $('resetSettingsBtn').addEventListener('click', function () {
+        var togglesChanged = !showNested || !showUntagged;
         settings = Object.assign({}, DEFAULTS);
         SLIDERS.forEach(function (cfg) {
           $(cfg.id).value = settings[cfg.id];
@@ -2465,25 +4301,38 @@
         $('tagColor').value = settings.tagColor;
         showNested = true;
         showUntagged = true;
+        colorByCommunity = false;
+        highlightOrphans = false;
         $('nestedToggle').setAttribute('aria-pressed', 'true');
         $('untaggedToggle').setAttribute('aria-pressed', 'true');
         setSearch('', false, { fit: false });
+        timelineRange = null;
+        communityFilter = null;
+        communityFilterRepId = null;
+        localGraph = null;
+        refreshVisibility({ fit: false });
         selectNode(null);
         hoverNode = null;
+        clearTextWidthCache();
         savePrefs();
-        if (notes.length) { buildGraph(true); fitView(true); }
-        applyTagColor();
-        reheat(0.5);
-        toast('Graph settings reset');
+        function finishReset() {
+          if (notes.length) fitView(true);
+          applyTagColor();
+          updateExploreUI();
+          reheat(0.5);
+          toast('Graph settings reset');
+        }
+        // Only a toggle change needs a rebuild; the rest is redraw.
+        if (notes.length && togglesChanged) {
+          rebuildGraphAsync(true).then(finishReset);
+        } else {
+          finishReset();
+        }
       });
 
       function applyTagColor() {
-        nodes.forEach(function (n) {
-          if (n.type === 'tag') n.color = settings.tagColor;
-        });
-        if (selectedNode) showDetails(selectedNode);
-        renderLegend();
-        renderSearchResults();
+        refreshNodeColors();
+        renderOrphanList(); // orphan dots carry the tag color
         savePrefs();
         requestDraw();
       }
@@ -2503,9 +4352,13 @@
         var seed = Math.floor(Math.random() * 1000000000);
         rememberColorSeed(vaultKey, seed);
         searchDropdownOpen = false;
-        buildGraph(true, seed);    // keep node positions, recolor + legend
-        requestDraw();
-        toast('Group colors shuffled');
+        // Color-only: reassign + repaint. No rebuild, no node
+        // movement, no simulation reheat.
+        groupColors = assignGroupColorsPure(lastRootsSorted, seed, vaultKey);
+        applyGroupColors();
+        toast(colorByCommunity
+          ? 'Group colors shuffled (visible once community coloring is off)'
+          : 'Group colors shuffled');
       });
 
       $('nestedToggle').addEventListener('click', function () {
@@ -2513,14 +4366,22 @@
         this.setAttribute('aria-pressed', showNested ? 'true' : 'false');
         searchDropdownOpen = false;
         savePrefs();
-        if (notes.length) { buildGraph(true); reheat(0.5); }
+        if (notes.length) {
+          rebuildGraphAsync(true).then(function (applied) {
+            if (applied) reheat(0.5);
+          });
+        }
       });
       $('untaggedToggle').addEventListener('click', function () {
         showUntagged = !showUntagged;
         this.setAttribute('aria-pressed', showUntagged ? 'true' : 'false');
         searchDropdownOpen = false;
         savePrefs();
-        if (notes.length) { buildGraph(true); reheat(0.5); }
+        if (notes.length) {
+          rebuildGraphAsync(true).then(function (applied) {
+            if (applied) reheat(0.5);
+          });
+        }
       });
 
       /* ---------------- import / export settings ----------------
@@ -2542,7 +4403,9 @@
           exportedAt: new Date().toISOString(),
           settings: Object.assign({}, settings, {
             showNested: showNested,
-            showUntagged: showUntagged
+            showUntagged: showUntagged,
+            colorByCommunity: colorByCommunity,
+            highlightOrphans: highlightOrphans
           })
         };
         if (notes.length) {
@@ -2634,11 +4497,12 @@
           var color = importedHexColor(src.tagColor);
           if (color) { values.tagColor = color; recognized++; }
         }
-        ['showNested', 'showUntagged'].forEach(function (key) {
-          if (!(key in src)) return;
-          var b = importedBoolean(src[key]);
-          if (b != null) { values[key] = b; recognized++; }
-        });
+        ['showNested', 'showUntagged', 'colorByCommunity', 'highlightOrphans']
+          .forEach(function (key) {
+            if (!(key in src)) return;
+            var b = importedBoolean(src[key]);
+            if (b != null) { values[key] = b; recognized++; }
+          });
         var colorSeed = null;
         if ('colorSeed' in src) {
           var seed = importedNumber(src.colorSeed);
@@ -2683,12 +4547,15 @@
         }
         $('nestedToggle').setAttribute('aria-pressed', showNested ? 'true' : 'false');
         $('untaggedToggle').setAttribute('aria-pressed', showUntagged ? 'true' : 'false');
+        if ('colorByCommunity' in values) colorByCommunity = values.colorByCommunity;
+        if ('highlightOrphans' in values) highlightOrphans = values.highlightOrphans;
         searchDropdownOpen = false;
         savePrefs();
 
         var hasColors = parsed.colorSeed != null || !!parsed.groupColors;
+        clearTextWidthCache();
         if (notes.length) {
-          if (hasColors || togglesChanged) {
+          if (hasColors) {
             if (parsed.colorSeed != null) {
               rememberColorSeed(vaultKey, parsed.colorSeed);
             }
@@ -2700,15 +4567,25 @@
                   groupColors.set(rootTag, parsed.groupColors[rootTag]);
                 }
               });
-              buildGraph(true);
             } else if (parsed.colorSeed != null) {
-              buildGraph(true, parsed.colorSeed);
-            } else {
-              buildGraph(true);
+              groupColors = assignGroupColorsPure(
+                lastRootsSorted, parsed.colorSeed, vaultKey);
             }
           }
-          applyTagColor(); // tag nodes, legend, details, redraw
-          reheat(forcesChanged || togglesChanged ? 0.5 : 0.3);
+          if (togglesChanged) {
+            // Structural change: rebuild (in the worker), then repaint.
+            rebuildGraphAsync(true).then(function (applied) {
+              if (!applied) return;
+              applyTagColor();
+              reheat(0.5);
+            });
+          } else {
+            // Color/display-only import: repaint, never rebuild.
+            // Reheat only when a force actually changed.
+            if (hasColors) applyGroupColors(false);
+            applyTagColor(); // tag nodes, legend, details, redraw
+            if (forcesChanged) reheat(0.5);
+          }
         } else {
           // No vault yet: sliders/toggles/tag color apply now, the
           // color shuffle is applied when a vault loads.
@@ -2721,6 +4598,7 @@
           applyTagColor();
           requestDraw();
         }
+        updateExploreUI();
       }
 
       function importSettingsText(text) {
@@ -2792,31 +4670,7 @@
       }
       function loadIsCurrent(gen) { return gen === loadGeneration; }
 
-      function finishLoad(summaryParts) {
-        vaultKey = computeVaultKey();
-        selectedNode = null;
-        hoverNode = null;
-        hideDetails();
-        setSearch('', false, { fit: false }); // a new vault starts with a clean search
-        // Settings imported before any vault was loaded carry their
-        // group-color shuffle with them; apply it to this vault.
-        if (pendingImportColors) {
-          if (pendingImportColors.colorSeed != null) {
-            rememberColorSeed(vaultKey, pendingImportColors.colorSeed);
-          }
-          buildGraph(false, colorSeedFor(vaultKey));
-          if (pendingImportColors.groupColors) {
-            Object.keys(pendingImportColors.groupColors).forEach(function (root) {
-              if (groupColors.has(root)) {
-                groupColors.set(root, pendingImportColors.groupColors[root]);
-              }
-            });
-            buildGraph(true); // recolor notes + legend, keep positions
-          }
-          pendingImportColors = null;
-        } else {
-          buildGraph(false, colorSeedFor(vaultKey));
-        }
+      function afterGraphLoaded(summaryParts) {
         $('emptyState').style.display = 'none';
         syncCardLayout();
         userMovedView = false;
@@ -2835,17 +4689,86 @@
         // whatever state the user left it in.
       }
 
-      function finishParsedNotes(parsed, source, summaryParts, gen) {
-        if (!loadIsCurrent(gen)) return;
-        endLoad(gen);
-        if (!parsed.length) {
-          toast('None of those markdown files could be read. Try choosing .md files directly.', 6000);
-          return;
+      // Synchronous main-thread load (programmatic API + fallback).
+      function finishLoad(summaryParts) {
+        vaultKey = computeVaultKey();
+        resetExploreForLoad();
+        selectedNode = null;
+        hoverNode = null;
+        hideDetails();
+        setSearch('', false, { fit: false }); // a new vault starts with a clean search
+        // Settings imported before any vault was loaded carry their
+        // group-color shuffle with them; apply it to this vault.
+        var pending = pendingImportColors;
+        pendingImportColors = null;
+        var data = buildLoadData(notes, 0, {
+          sourceName: sourceName,
+          showNested: showNested,
+          showUntagged: showUntagged,
+          tagColor: settings.tagColor,
+          colorSeeds: readColorSeeds(),
+          pendingImportColors: pending
+        });
+        if (pending && pending.colorSeed != null) {
+          rememberColorSeed(vaultKey, pending.colorSeed);
         }
-        parsed.sort(function (a, b) { return a.path < b.path ? -1 : 1; });
-        notes = parsed;
+        notes = data.notes;
+        lastLoadStats = {
+          mode: 'main', parseMs: 0, buildMs: 0,
+          notes: notes.length, nodes: data.nodes.length,
+          links: data.links.length
+        };
+        applyBuiltGraph(data, false);
+        afterGraphLoaded(summaryParts);
+      }
+
+      // A graph built by the load session (worker or fallback).
+      // The generation check keeps a stale worker result from
+      // overwriting a newer load.
+      function finishBuiltGraph(data, source, summaryParts, gen) {
+        if (!loadIsCurrent(gen)) return false;
+        endLoad(gen);
+        if (!data.notes.length) {
+          toast('None of those markdown files could be read. Try choosing .md files directly.', 6000);
+          return false;
+        }
+        notes = data.notes;
         sourceName = source || '';
-        finishLoad(summaryParts);
+        vaultKey = data.vaultKey;
+        resetExploreForLoad();
+        if (pendingImportColors && pendingImportColors.colorSeed != null) {
+          rememberColorSeed(vaultKey, pendingImportColors.colorSeed);
+        }
+        pendingImportColors = null;
+        selectedNode = null;
+        hoverNode = null;
+        hideDetails();
+        setSearch('', false, { fit: false });
+        lastLoadStats = {
+          mode: data.mode || 'main',
+          parseMs: Math.round((data.parseMs || 0) * 10) / 10,
+          buildMs: Math.round((data.buildMs || 0) * 10) / 10,
+          notes: notes.length, nodes: data.nodes.length,
+          links: data.links.length
+        };
+        applyBuiltGraph(data, false); // also recalculates DPR for this size
+        var parts = (summaryParts || []).slice();
+        if (data.duplicates) {
+          parts.push(fmt(data.duplicates) + ' duplicate name(s) kept as copies');
+        }
+        afterGraphLoaded(parts);
+        return true;
+      }
+
+      function loadBuildOptions(source) {
+        return {
+          sourceName: source || '',
+          showNested: showNested,
+          showUntagged: showUntagged,
+          tagColor: settings.tagColor,
+          colorSeeds: readColorSeeds(),
+          pendingImportColors: pendingImportColors
+        };
       }
 
       // Same-named notes stay distinct: "Note.md", "Note (2).md", …
@@ -2859,6 +4782,23 @@
         var unique = base + ' (' + n + ')' + ext;
         seen.add(unique);
         return unique;
+      }
+
+      // One extracted entry + its tags -> a parsed note. Shared by
+      // the main thread and the worker so names/paths/dedup agree.
+      function makeParsedNote(entry, tags, seenPaths) {
+        var rawName = entry.name || String(entry.path || '').split('/').pop() || '';
+        var path = uniquePath(entry.path, seenPaths);
+        return {
+          duplicate: path !== entry.path,
+          note: {
+            name: nfc(String(rawName).replace(/\.(md|markdown|mdx)$/i, '')),
+            path: path,
+            tags: tags,
+            modified: (typeof entry.modified === 'number' && isFinite(entry.modified) && entry.modified > 0)
+              ? entry.modified : null
+          }
+        };
       }
 
       // If every note sits under one shared top folder (the usual
@@ -2892,13 +4832,15 @@
         });
       }
 
-      // entries: {file, path} from a picker/drop, {name, path, text}, or
-      // {name, path, tags} already parsed (zip extraction parses as it
-      // goes so note text is never all held in memory at once).
+      // entries: {file, path} from a picker/drop, or {name, path, text}
+      // / {name, path, tags} already extracted. Files are read in
+      // batches and each batch is parsed by the load session (worker
+      // when available), so progress updates throughout and note text
+      // is never all held at once.
       function loadEntries(entries, source, opts) {
         opts = opts || {};
         var gen = opts.gen != null ? opts.gen : beginLoad();
-        if (gen == null) return;
+        if (gen == null) return Promise.resolve(false);
         var skippedHidden = opts.skippedHidden || 0;
         var ignoredNonMd = opts.ignoredNonMd || 0;
         var mdEntries = [];
@@ -2914,22 +4856,19 @@
           toast('No markdown (.md) files found there' +
             (skippedHidden ? ' (' + fmt(skippedHidden) + ' in hidden folders were skipped)' : '') +
             '. Try the vault .zip, or choose .md files directly.', 6500);
-          return;
+          return Promise.resolve(false);
         }
         var rootStripped = opts.keepRoot ? null : stripCommonRoot(mdEntries);
         if (!source && rootStripped) source = rootStripped;
-        var parsed = [];
-        var seenPaths = new Set();
-        var duplicates = 0;
-        var index = 0;
+        var session = createLoadSession(mdEntries.length, !!opts.forceMainThread);
         var failed = opts.failed || 0;
+        var index = 0;
 
         function summaryParts() {
           var parts = [];
           if (skippedHidden) parts.push(fmt(skippedHidden) + ' hidden-folder note(s) skipped');
           if (opts.skippedFolders) parts.push(fmt(opts.skippedFolders) + ' hidden folder(s) skipped');
           if (failed) parts.push(fmt(failed) + ' file(s) could not be read');
-          if (duplicates) parts.push(fmt(duplicates) + ' duplicate name(s) kept as copies');
           if (opts.ignoredNote) parts.push(opts.ignoredNote);
           else if (ignoredNonMd && opts.countNonMd) {
             parts.push(fmt(ignoredNonMd) + ' non-markdown file(s) ignored');
@@ -2938,35 +4877,55 @@
         }
 
         function nextBatch() {
-          if (!loadIsCurrent(gen)) return;
+          if (!loadIsCurrent(gen)) { session.cancel(); return Promise.resolve(false); }
           toast('Reading markdown files… ' + fmt(Math.min(index, mdEntries.length)) +
             ' / ' + fmt(mdEntries.length), 0);
-          var batch = mdEntries.slice(index, index + 60);
+          var batch = mdEntries.slice(index, index + 120);
           index += batch.length;
-          Promise.all(batch.map(function (entry) {
+          return Promise.all(batch.map(function (entry) {
             var name = entry.name || entry.file.name;
-            var tagsPromise = entry.tags
-              ? Promise.resolve(entry.tags)
-              : (entry.text != null
-                  ? Promise.resolve(parseTags(entry.text))
-                  : readFileText(entry.file).then(parseTags));
-            return tagsPromise.then(function (tags) {
-              if (!loadIsCurrent(gen)) return;
-              var path = uniquePath(entry.path, seenPaths);
-              if (path !== entry.path) duplicates++;
-              parsed.push({
-                name: nfc(name.replace(/\.(md|markdown|mdx)$/i, '')),
-                path: path,
-                tags: tags
+            var modified = (typeof entry.modified === 'number' && entry.modified > 0)
+              ? entry.modified
+              : (entry.file && typeof entry.file.lastModified === 'number' && entry.file.lastModified > 0
+                  ? entry.file.lastModified : null);
+            if (entry.tags) {
+              return Promise.resolve({ name: name, path: entry.path, tags: entry.tags, modified: modified });
+            }
+            if (entry.text != null) {
+              return Promise.resolve({ name: name, path: entry.path, text: entry.text, modified: modified });
+            }
+            return readFileText(entry.file).then(function (text) {
+              return { name: name, path: entry.path, text: text, modified: modified };
+            }).catch(function () { failed++; return null; });
+          })).then(function (prepared) {
+            if (!loadIsCurrent(gen)) { session.cancel(); return false; }
+            return session.addBatch(prepared.filter(Boolean)).then(function () {
+              if (!loadIsCurrent(gen)) { session.cancel(); return false; }
+              if (index < mdEntries.length) {
+                // Main-thread fallback: yield to the event loop
+                // between batches so progress paints and the UI
+                // stays responsive (the worker path already yields).
+                if (session.mode === 'main') {
+                  return new Promise(function (resolve) {
+                    setTimeout(resolve, 0);
+                  }).then(nextBatch);
+                }
+                return nextBatch();
+              }
+              toast('Building graph…', 0);
+              return session.build(loadBuildOptions(source)).then(function (data) {
+                return finishBuiltGraph(data, source, summaryParts(), gen);
               });
-            }).catch(function () { failed++; });
-          })).then(function () {
-            if (!loadIsCurrent(gen)) return;
-            if (index < mdEntries.length) { nextBatch(); return; }
-            finishParsedNotes(parsed, source, summaryParts(), gen);
+            });
           });
         }
-        nextBatch();
+        return nextBatch().catch(function (err) {
+          session.cancel();
+          endLoad(gen);
+          toast('Could not load those files: ' + errorText(err) +
+            '. Try a vault .zip, or choose .md files.', 7000);
+          return false;
+        });
       }
 
       /* ---- which picker can this device actually do? ----
@@ -3195,6 +5154,18 @@
         return out;
       }
 
+      // Zip DOS date/time (local, 2-second resolution) -> epoch ms.
+      function dosDateTimeToMs(dosDate, dosTime) {
+        if (!dosDate) return null;
+        var day = dosDate & 31;
+        var month = ((dosDate >> 5) & 15) - 1;
+        var year = ((dosDate >> 9) & 127) + 1980;
+        if (!day || month < 0 || month > 11) return null;
+        var ms = new Date(year, month, day,
+          (dosTime >> 11) & 31, (dosTime >> 5) & 63, (dosTime & 31) * 2).getTime();
+        return isFinite(ms) && ms > 0 ? ms : null;
+      }
+
       function parseZipCentralDirectory(view, bytes, cdOffset, totalEntries, fileLen) {
         var entries = [];
         var cursor = 0; // offset within the CD slice
@@ -3212,6 +5183,8 @@
           var entry = {
             flags: view.getUint16(cursor + 8, true),
             method: view.getUint16(cursor + 10, true),
+            modified: dosDateTimeToMs(view.getUint16(cursor + 14, true),
+                                      view.getUint16(cursor + 12, true)),
             crc: view.getUint32(cursor + 16, true),
             compressedSize: view.getUint32(cursor + 20, true),
             uncompressedSize: view.getUint32(cursor + 24, true),
@@ -3227,6 +5200,11 @@
             var fieldId = view.getUint16(p, true);
             var fieldSize = view.getUint16(p + 2, true);
             if (p + 4 + fieldSize > extraEnd) break;
+            if (fieldId === 0x5455 && fieldSize >= 5 &&
+                (view.getUint8(p + 4) & 1)) {
+              var ut = view.getUint32(p + 5, true);
+              if (ut > 0) entry.modified = ut * 1000;
+            }
             if (fieldId === 0x0001) {
               var q = p + 4;
               if (entry.uncompressedSize === 0xFFFFFFFF && q + 8 <= extraEnd) {
@@ -3433,7 +5411,8 @@
             entries.push({
               name: metas[index].name.split('/').pop(),
               path: metas[index].name,
-              text: text
+              text: text,
+              modified: metas[index].modified || null
             });
           } catch (err) {
             failed++;
@@ -3452,6 +5431,7 @@
         var gen = beginLoad();
         if (gen == null) return;
         var source = (file.name || 'vault').replace(/\.zip$/i, '');
+        var session = null;
         try {
           if (file.size > ZIP_LIMITS.fileBytes) {
             throw new Error('this zip is over 256 MB — zip just the markdown (leave attachments out) and try again');
@@ -3467,37 +5447,57 @@
               '. Zip the vault folder itself, or use Choose .md files.', 7000);
             return;
           }
-          // Extract and parse one note at a time; text is discarded
-          // immediately, only its tags are kept.
-          var entries = [];
-          var failed = 0, firstError = null;
-          for (var i = 0; i < picked.metas.length; i++) {
-            if (!loadIsCurrent(gen)) return;
-            var meta = picked.metas[i];
+          // Strip a shared vault root folder so paths match folder loading.
+          var pathHolders = picked.metas.map(function (meta) {
+            return { path: meta.name, meta: meta };
+          });
+          stripCommonRoot(pathHolders);
+          session = createLoadSession(picked.metas.length, false);
+          // Extract in batches and hand each batch to the load
+          // session (worker parsing): text is discarded batch by
+          // batch, only tags are kept, and progress keeps updating.
+          var failed = 0, firstError = null, extracted = 0;
+          var batch = [];
+          for (var i = 0; i < pathHolders.length; i++) {
+            if (!loadIsCurrent(gen)) { session.cancel(); return; }
+            var holder = pathHolders[i];
             try {
-              var bytes = await readZipEntryBytesFromFile(file, meta);
-              var text = new TextDecoder('utf-8').decode(bytes);
-              entries.push({
-                name: meta.name.split('/').pop(),
-                path: meta.name,
-                tags: parseTags(text)
+              var bytes = await readZipEntryBytesFromFile(file, holder.meta);
+              batch.push({
+                name: holder.meta.name.split('/').pop(),
+                path: holder.path,
+                text: new TextDecoder('utf-8').decode(bytes),
+                modified: holder.meta.modified || null
               });
+              extracted++;
             } catch (err) {
               failed++;
               if (!firstError) firstError = err;
             }
-            if (i % 40 === 0 || i === picked.metas.length - 1) {
+            if (batch.length >= 80 || i === pathHolders.length - 1) {
+              if (batch.length) {
+                await session.addBatch(batch);
+                batch = [];
+              }
               toast('Reading vault .zip… ' + fmt(i + 1) + ' / ' +
-                fmt(picked.metas.length) + ' markdown files', 0);
+                fmt(pathHolders.length) + ' markdown files', 0);
             }
           }
-          if (!entries.length && firstError) throw firstError;
-          loadEntries(entries, source, {
-            gen: gen, failed: failed, skippedHidden: picked.skippedHidden,
-            ignoredNote: picked.unsafe
-              ? fmt(picked.unsafe) + ' unsafe path(s) in the zip skipped' : null
-          });
+          if (!extracted && firstError) throw firstError;
+          if (!loadIsCurrent(gen)) { session.cancel(); return; }
+          toast('Building graph…', 0);
+          var data = await session.build(loadBuildOptions(source));
+          var parts = [];
+          if (picked.skippedHidden) {
+            parts.push(fmt(picked.skippedHidden) + ' hidden-folder note(s) skipped');
+          }
+          if (failed) parts.push(fmt(failed) + ' file(s) could not be read');
+          if (picked.unsafe) {
+            parts.push(fmt(picked.unsafe) + ' unsafe path(s) in the zip skipped');
+          }
+          finishBuiltGraph(data, source, parts, gen);
         } catch (err) {
+          if (session) session.cancel();
           endLoad(gen);
           toast('Could not read that .zip: ' + errorText(err) +
             '. Try zipping the folder again, or use Choose .md files.', 8000);
@@ -3787,8 +5787,12 @@
           e.preventDefault();
           $('searchInput').focus();
         } else if (e.key === 'Escape' && !typing) {
-          if ($('settingsPanel').classList.contains('open')) setSettingsOpen(false);
+          if (localGraph) exitLocalGraph(true);
+          else if ($('settingsPanel').classList.contains('open')) setSettingsOpen(false);
           else if (selectedNode) selectNode(null);
+        } else if ((e.key === 'l' || e.key === 'L') && !typing) {
+          if (localGraph) exitLocalGraph(true);
+          else if (selectedNode) enterLocalGraph(1);
         } else if ((e.key === 'f' || e.key === 'F') && !typing) {
           userMovedView = true;
           fitView(true);
@@ -3796,13 +5800,20 @@
       });
 
       window.addEventListener('resize', resize);
+      window.addEventListener('orientationchange', function () {
+        setTimeout(resize, 50);
+      });
 
       /* ---------------- init ---------------- */
 
       view.ox = window.innerWidth / 2;
       view.oy = window.innerHeight / 2;
       resize();
+      watchDpr();
       draw();
+      // Warm up (and validate) the graph worker now, so the first
+      // load does not wait on it; falls back silently if blocked.
+      ensureWorker();
       // Restore the settings panel only where it sits beside the graph;
       // on phones it would cover the empty state.
       if (settingsOpenPref && window.innerWidth > 900) setSettingsOpen(true);
@@ -3837,6 +5848,16 @@
         importSettings: importSettingsText,
         folderSupported: folderSupported,
         loadZipFile: loadZipFile,
+        // Async load of extracted entries through the same pipeline
+        // as the pickers (worker parsing/build, main-thread fallback
+        // with {disableWorker: true}). Resolves true when applied.
+        loadTextEntries: function (entries, source, opts) {
+          opts = opts || {};
+          return loadEntries(entries, source || '', {
+            forceMainThread: !!opts.disableWorker,
+            keepRoot: !!opts.keepRoot
+          });
+        },
         extractMarkdownFromZip: extractMarkdownFromZip,
         loadNotes: function (list, source) {
           var seen = new Set();
@@ -3845,16 +5866,74 @@
             var rawPath = nfc(n.path || n.name || 'Untitled.md');
             var path = uniquePath(rawPath, seen);
             if (path !== rawPath) duplicates++;
+            var mod = (typeof n.modified === 'number' && n.modified > 0) ? n.modified
+              : (typeof n.lastModified === 'number' && n.lastModified > 0) ? n.lastModified
+              : (n.modified ? Date.parse(n.modified) : NaN);
             return {
               name: nfc(n.name || String(rawPath).split('/').pop().replace(/\.(md|markdown|mdx)$/i, '')),
               path: path,
               tags: (n.tags || (n.text ? parseTags(n.text) : []))
-                .map(cleanTag).filter(Boolean)
+                .map(cleanTag).filter(Boolean),
+              modified: isFinite(mod) && mod > 0 ? mod : null
             };
           });
           sourceName = source || '';
           finishLoad(duplicates
             ? [fmt(duplicates) + ' duplicate name(s) kept as copies'] : []);
+        },
+        // Explore features (also used by tests).
+        enterLocalGraph: function (depth, nodeId) {
+          var node = nodeId ? nodeById.get(nodeId) : selectedNode;
+          return enterLocalGraph(depth || 1, node);
+        },
+        exitLocalGraph: function () { return exitLocalGraph(true); },
+        setLocalDepth: setLocalDepth,
+        selectNodeById: function (id) {
+          var node = nodeById.get(id);
+          if (node) focusNode(node);
+          return !!node;
+        },
+        setColorByCommunity: function (on) {
+          colorByCommunity = !!on;
+          savePrefs();
+          refreshNodeColors();
+          updateExploreUI();
+        },
+        isolateCommunity: function (id) {
+          if (id == null) {
+            communityFilter = null;
+            communityFilterRepId = null;
+          } else {
+            var c = communities.filter(function (x) { return x.id === id; })[0];
+            if (!c) return false;
+            communityFilter = id;
+            communityFilterRepId = c.nodeIds[0] || null;
+          }
+          refreshVisibility({ fit: true, reheat: 0.3 });
+          return true;
+        },
+        setHighlightOrphans: function (on) {
+          highlightOrphans = !!on;
+          savePrefs();
+          updateExploreUI();
+          requestDraw();
+        },
+        setTimelineRange: function (startIdx, endIdx) {
+          setTimelineRangeIndices(startIdx, endIdx, false);
+        },
+        clearTimeline: function () {
+          timelineRange = null;
+          refreshVisibility({ fit: true, reheat: 0.3 });
+        },
+        clearAllFilters: clearAllFilters,
+        exportGraphSVG: graphExportSVG,
+        exportGraphJSON: graphExportJSON,
+        exportGraphPNG: function () {
+          var off = graphExportPNGCanvas();
+          return off ? {
+            width: off.width, height: off.height,
+            dataUrl: off.toDataURL('image/png')
+          } : null;
         },
         getState: function () {
           var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -3893,6 +5972,36 @@
             visibleNodes: activeNodes().length,
             visibleLinks: activeLinks().length,
             visibleNodeIds: activeNodes().map(function (n) { return n.id; }),
+            localGraph: localGraph ? {
+              centerId: localGraph.centerId, depth: localGraph.depth
+            } : null,
+            colorByCommunity: colorByCommunity,
+            highlightOrphans: highlightOrphans,
+            communities: communities.map(function (c) {
+              return { id: c.id, size: c.size, notes: c.notes, tags: c.tags,
+                       topTag: c.topTag, color: c.color, nodeIds: c.nodeIds.slice() };
+            }),
+            communityFilter: communityFilter,
+            nodeCommunities: Object.fromEntries(nodes.map(function (n) {
+              return [n.id, n.community == null ? null : n.community];
+            })),
+            orphanTags: orphanTags.map(function (o) { return o.tag; }),
+            orphanCount: orphanTags.length,
+            untaggedCount: untaggedCount,
+            timeline: {
+              usable: timelineUsable,
+              datedNotes: timelineDatedNotes,
+              undatedNotes: timelineUndatedNotes,
+              min: timelineMin, max: timelineMax,
+              buckets: timelineBuckets.map(function (b) {
+                return { label: b.label, count: b.count, start: b.start, end: b.end };
+              }),
+              range: timelineRange ? {
+                startIdx: timelineRange.startIdx, endIdx: timelineRange.endIdx,
+                start: timelineRange.start, end: timelineRange.end
+              } : null,
+              visibleNotes: timelineVisibleNotes
+            },
             hoverLabel: hoverNode ? hoverNode.label : null,
             selectedLabel: selectedNode ? selectedNode.label : null,
             nodeScreenPositions: Object.fromEntries(nodes.map(function (n) {
@@ -3902,6 +6011,26 @@
             loadSummary: loadSummary,
             statsText: $('stats').textContent,
             view: { scale: view.scale, ox: view.ox, oy: view.oy },
+            dpr: DPR,
+            canvasWidth: canvas.width,
+            canvasHeight: canvas.height,
+            cssWidth: W,
+            cssHeight: H,
+            devicePixelRatio: window.devicePixelRatio || 1,
+            buildCount: buildCount,
+            lastLoad: lastLoadStats,
+            workerUnavailable: graphWorkerUnavailable,
+            textCache: {
+              size: textWidthCache.size,
+              hits: textCacheHits,
+              misses: textCacheMisses
+            },
+            nodePositions: Object.fromEntries(nodes.map(function (n) {
+              return [n.id, [n.x, n.y]];
+            })),
+            nodeColors: Object.fromEntries(nodes.map(function (n) {
+              return [n.id, n.color];
+            })),
             groupColors: Object.fromEntries(groupColors),
             tagNodeColors: Array.from(new Set(nodes.filter(function (n) { return n.type === 'tag'; }).map(function (n) { return n.color; })))
           };
