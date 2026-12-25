@@ -590,6 +590,19 @@
 
       <button class="btn" id="resetSettingsBtn" type="button">Reset settings</button>
 
+      <div class="settings-group">Settings file</div>
+      <div class="toggle-row">
+        <button class="btn" id="importSettingsBtn" type="button" title="Import settings from a GraphMD settings .json file">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+          Import settings
+        </button>
+        <button class="btn" id="exportSettingsBtn" type="button" title="Download the current settings as a .json file">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>
+          Export settings
+        </button>
+      </div>
+      <p class="legend-note" style="margin-top:8px">Export saves every setting above (sliders, colors, toggles) to <code>graphmd-settings.json</code>. Import that file here or on another device to restore them.</p>
+
       <div class="settings-group" id="legendTitle" hidden>Groups</div>
       <p class="legend-note" id="legendNote" hidden>Dot = note color for the group. Ring = tag node color. Count = notes with that tag or a nested tag under it.</p>
       <div id="legend"></div>
@@ -642,6 +655,9 @@
     <input class="visually-hidden" type="file" id="folderInput" webkitdirectory directory multiple aria-hidden="true" tabindex="-1" />
     <input class="visually-hidden" type="file" id="zipInput" aria-hidden="true" tabindex="-1" />
     <input class="visually-hidden" type="file" id="filesInput" multiple aria-hidden="true" tabindex="-1" />
+    <!-- Settings import: no accept filter either (same Android
+         grey-out problem); the file is validated in JS. -->
+    <input class="visually-hidden" type="file" id="settingsFileInput" aria-hidden="true" tabindex="-1" />
 
     <script>
     (function () {
@@ -718,6 +734,7 @@
       var legendTotalGroups = 0;
       var labelOrder = [];       // nodes sorted by degree, cached per build
       var vaultKey = '';         // fingerprint of current vault (color stability)
+      var pendingImportColors = null; // imported color seed/group colors awaiting a vault load
       var loadSummary = '';      // skipped/failed note from the last load
       var pendingRefit = false;  // refit once the simulation settles
       var userMovedView = false; // user panned/zoomed/selected since load
@@ -2506,6 +2523,243 @@
         if (notes.length) { buildGraph(true); reheat(0.5); }
       });
 
+      /* ---------------- import / export settings ----------------
+         Export downloads every current setting as pretty-printed JSON
+         with a small header (app / version / exportedAt) so imports
+         can validate the file. Import is forgiving about shape (the
+         exported wrapper or a flat settings object) but strict about
+         values: unknown keys are ignored, missing keys keep their
+         current values, numbers are clamped to each slider's range,
+         the tag color must be a hex color, and toggles are coerced
+         to booleans. A file with no recognizable settings changes
+         nothing. The group-color shuffle travels too: the per-vault
+         color seed plus the exact root -> color assignment. */
+
+      function currentSettingsExport() {
+        var out = {
+          app: 'GraphMD',
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          settings: Object.assign({}, settings, {
+            showNested: showNested,
+            showUntagged: showUntagged
+          })
+        };
+        if (notes.length) {
+          out.settings.colorSeed = colorSeedFor(vaultKey);
+          var colors = {};
+          groupColors.forEach(function (color, root) { colors[root] = color; });
+          out.settings.groupColors = colors;
+        }
+        return out;
+      }
+
+      $('exportSettingsBtn').addEventListener('click', function () {
+        try {
+          var text = JSON.stringify(currentSettingsExport(), null, 2) + '\n';
+          var blob = new Blob([text], { type: 'application/json' });
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement('a');
+          a.href = url;
+          a.download = 'graphmd-settings.json';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+          toast('Settings exported to graphmd-settings.json');
+        } catch (e) {
+          toast('Could not export settings in this browser.', 6000);
+        }
+      });
+
+      function isPlainObject(v) {
+        return !!v && typeof v === 'object' && !Array.isArray(v);
+      }
+      function importedNumber(v) {
+        if (typeof v === 'number') return isFinite(v) ? v : null;
+        if (typeof v === 'string' && v.trim() !== '') {
+          var n = Number(v);
+          return isFinite(n) ? n : null;
+        }
+        return null;
+      }
+      function importedBoolean(v) {
+        if (typeof v === 'boolean') return v;
+        if (v === 1 || v === 'true') return true;
+        if (v === 0 || v === 'false') return false;
+        return null;
+      }
+      function importedHexColor(v) {
+        if (typeof v !== 'string') return null;
+        var m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(v.trim());
+        if (!m) return null;
+        var hex = m[1].toLowerCase();
+        if (hex.length === 3) {
+          hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
+        }
+        return '#' + hex;
+      }
+      function importedGroupColor(v) {
+        var hex = importedHexColor(v);
+        if (hex) return hex;
+        // Groups beyond the 12-color palette are hsl() strings.
+        if (typeof v === 'string' &&
+            /^hsl\(\s*\d{1,3}\s*,\s*\d{1,3}%\s*,\s*\d{1,3}%\s*\)$/i.test(v.trim())) {
+          return v.trim().toLowerCase();
+        }
+        return null;
+      }
+
+      // Returns {values, colorSeed, groupColors} with only the valid,
+      // recognized entries, or null when the file is not usable.
+      function parseImportedSettings(text) {
+        var root;
+        try { root = JSON.parse(text); } catch (e) { return null; }
+        if (!isPlainObject(root)) return null;
+        if (root.app != null &&
+            String(root.app).toLowerCase() !== 'graphmd') return null;
+        var src = isPlainObject(root.settings) ? root.settings : root;
+        var values = {};
+        var recognized = 0;
+        SLIDERS.forEach(function (cfg) {
+          if (!(cfg.id in src)) return;
+          var n = importedNumber(src[cfg.id]);
+          if (n == null) return;
+          var input = $(cfg.id);
+          values[cfg.id] = clamp(n,
+            parseFloat(input.min), parseFloat(input.max));
+          recognized++;
+        });
+        if ('tagColor' in src) {
+          var color = importedHexColor(src.tagColor);
+          if (color) { values.tagColor = color; recognized++; }
+        }
+        ['showNested', 'showUntagged'].forEach(function (key) {
+          if (!(key in src)) return;
+          var b = importedBoolean(src[key]);
+          if (b != null) { values[key] = b; recognized++; }
+        });
+        var colorSeed = null;
+        if ('colorSeed' in src) {
+          var seed = importedNumber(src.colorSeed);
+          if (seed != null) { colorSeed = Math.floor(seed); recognized++; }
+        }
+        var importedColors = null;
+        if (isPlainObject(src.groupColors)) {
+          importedColors = {};
+          Object.keys(src.groupColors).slice(0, 1000).forEach(function (rootTag) {
+            var c = importedGroupColor(src.groupColors[rootTag]);
+            if (rootTag && c) importedColors[rootTag] = c;
+          });
+          if (Object.keys(importedColors).length) recognized++;
+          else importedColors = null;
+        }
+        if (!recognized) return null;
+        return { values: values, colorSeed: colorSeed, groupColors: importedColors };
+      }
+
+      function applyImportedSettings(parsed) {
+        var values = parsed.values;
+        var togglesChanged = false;
+        var forcesChanged = false;
+        SLIDERS.forEach(function (cfg) {
+          if (!(cfg.id in values)) return;
+          if (cfg.force && values[cfg.id] !== settings[cfg.id]) forcesChanged = true;
+          settings[cfg.id] = values[cfg.id];
+          $(cfg.id).value = settings[cfg.id];
+          $(cfg.id + 'Val').textContent = cfg.format(settings[cfg.id]);
+        });
+        if ('tagColor' in values) {
+          settings.tagColor = values.tagColor;
+          $('tagColor').value = settings.tagColor;
+        }
+        if ('showNested' in values && values.showNested !== showNested) {
+          showNested = values.showNested;
+          togglesChanged = true;
+        }
+        if ('showUntagged' in values && values.showUntagged !== showUntagged) {
+          showUntagged = values.showUntagged;
+          togglesChanged = true;
+        }
+        $('nestedToggle').setAttribute('aria-pressed', showNested ? 'true' : 'false');
+        $('untaggedToggle').setAttribute('aria-pressed', showUntagged ? 'true' : 'false');
+        searchDropdownOpen = false;
+        savePrefs();
+
+        var hasColors = parsed.colorSeed != null || !!parsed.groupColors;
+        if (notes.length) {
+          if (hasColors || togglesChanged) {
+            if (parsed.colorSeed != null) {
+              rememberColorSeed(vaultKey, parsed.colorSeed);
+            }
+            if (parsed.groupColors) {
+              // Exact assignment wins for matching groups; groups the
+              // file does not know keep their current color.
+              Object.keys(parsed.groupColors).forEach(function (rootTag) {
+                if (groupColors.has(rootTag)) {
+                  groupColors.set(rootTag, parsed.groupColors[rootTag]);
+                }
+              });
+              buildGraph(true);
+            } else if (parsed.colorSeed != null) {
+              buildGraph(true, parsed.colorSeed);
+            } else {
+              buildGraph(true);
+            }
+          }
+          applyTagColor(); // tag nodes, legend, details, redraw
+          reheat(forcesChanged || togglesChanged ? 0.5 : 0.3);
+        } else {
+          // No vault yet: sliders/toggles/tag color apply now, the
+          // color shuffle is applied when a vault loads.
+          if (hasColors) {
+            pendingImportColors = {
+              colorSeed: parsed.colorSeed,
+              groupColors: parsed.groupColors
+            };
+          }
+          applyTagColor();
+          requestDraw();
+        }
+      }
+
+      function importSettingsText(text) {
+        var parsed = parseImportedSettings(text);
+        if (!parsed) {
+          toast('That is not a valid GraphMD settings file — nothing was changed.', 6000);
+          return false;
+        }
+        applyImportedSettings(parsed);
+        toast('Settings imported');
+        return true;
+      }
+
+      $('importSettingsBtn').addEventListener('click', function () {
+        $('settingsFileInput').click();
+      });
+      $('settingsFileInput').addEventListener('change', function (e) {
+        var file = e.target.files && e.target.files[0];
+        e.target.value = ''; // allow re-importing the same file
+        if (!file) return;
+        if (file.size > 2 * 1024 * 1024) {
+          toast('That file is too large to be a GraphMD settings file — nothing was changed.', 6000);
+          return;
+        }
+        var read = file.text
+          ? file.text()
+          : new Promise(function (resolve, reject) {
+              var reader = new FileReader();
+              reader.onload = function () { resolve(String(reader.result || '')); };
+              reader.onerror = reject;
+              reader.readAsText(file);
+            });
+        read.then(function (text) {
+          importSettingsText(text);
+        }, function () {
+          toast('Could not read that file — nothing was changed.', 6000);
+        });
+      });
+
       $('fitBtn').addEventListener('click', function () { userMovedView = true; fitView(true); });
 
       /* ---------------- loading files ----------------
@@ -2544,7 +2798,25 @@
         hoverNode = null;
         hideDetails();
         setSearch('', false, { fit: false }); // a new vault starts with a clean search
-        buildGraph(false, colorSeedFor(vaultKey));
+        // Settings imported before any vault was loaded carry their
+        // group-color shuffle with them; apply it to this vault.
+        if (pendingImportColors) {
+          if (pendingImportColors.colorSeed != null) {
+            rememberColorSeed(vaultKey, pendingImportColors.colorSeed);
+          }
+          buildGraph(false, colorSeedFor(vaultKey));
+          if (pendingImportColors.groupColors) {
+            Object.keys(pendingImportColors.groupColors).forEach(function (root) {
+              if (groupColors.has(root)) {
+                groupColors.set(root, pendingImportColors.groupColors[root]);
+              }
+            });
+            buildGraph(true); // recolor notes + legend, keep positions
+          }
+          pendingImportColors = null;
+        } else {
+          buildGraph(false, colorSeedFor(vaultKey));
+        }
         $('emptyState').style.display = 'none';
         syncCardLayout();
         userMovedView = false;
@@ -3561,6 +3833,8 @@
       // Small programmatic API (also handy for testing the parser).
       window.MarkdownTagGraph = {
         parseTags: parseTags,
+        exportSettings: currentSettingsExport,
+        importSettings: importSettingsText,
         folderSupported: folderSupported,
         loadZipFile: loadZipFile,
         extractMarkdownFromZip: extractMarkdownFromZip,
