@@ -422,6 +422,22 @@
         display: none;
       }
       #unsupported.show { display: block; }
+
+      /* Search filter with zero matches: a clear message over the
+         (empty) canvas instead of a blank, confusing graph. */
+      #searchEmpty {
+        position: fixed; z-index: 18;
+        left: 50%;
+        top: max(56%, calc(var(--toolbar-bottom) + var(--card-gap) + 72px));
+        transform: translate(-50%, -50%);
+        width: min(360px, calc(100vw - var(--card-inset) * 2 - var(--safe-left) - var(--safe-right)));
+        padding: 20px 22px;
+        text-align: center;
+        display: none;
+      }
+      #searchEmpty.show { display: block; }
+      #searchEmpty p { margin: 0 0 14px; font-size: 14px; line-height: 1.55; color: #c6cbd5; }
+      #searchEmpty p b { color: #eceef2; word-break: break-word; }
       /* Settings becomes a bottom sheet before it can overlap the toolbar.
          While the sheet is up it is the only bottom card: details, stats
          and the empty-state card step aside (selection is kept and they
@@ -510,7 +526,7 @@
       </div>
       <div class="search-wrap">
         <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-        <input id="searchInput" type="search" placeholder="Search notes and tags…" autocomplete="off" aria-label="Search notes and tags" />
+        <input id="searchInput" type="search" placeholder="Search to filter the graph…" autocomplete="off" aria-label="Search notes and tags to filter the graph" />
         <button id="clearSearchBtn" type="button" aria-label="Clear search">×</button>
         <div id="searchResults" class="panel" role="listbox" aria-label="Search results"></div>
       </div>
@@ -607,6 +623,11 @@
       </div>
       <div class="d-meta" id="detailsMeta"></div>
       <div class="d-tags" id="detailsTags"></div>
+    </div>
+
+    <div id="searchEmpty" class="panel" role="status">
+      <p id="searchEmptyText"></p>
+      <button class="btn" id="clearSearchEmptyBtn" type="button">Clear search</button>
     </div>
 
     <div id="stats" class="panel"></div>
@@ -706,10 +727,24 @@
       var view = { scale: 1, ox: 0, oy: 0 }; // screen = world * scale + offset
       var viewAnim = null;
       var alpha = 0;           // simulation heat
-      var hoverNode = null;
-      var selectedNode = null;
+      var hoverNode = null;    // hover only brightens this one node
+      var selectedNode = null; // click/tap focus: this node + its group
       var searchQuery = '';
-      var searchMatches = new Set();
+      var searchMatches = new Set(); // nodes directly matching the keyword
+      // Search is a filter: while a keyword is active, searchVisible
+      // holds the only nodes shown (matches + their direct neighbours)
+      // and everything else is hidden, not dimmed. Null = no filter.
+      var searchVisible = null;
+      var visibleNodes = [];
+      var visibleLinks = [];
+      var searchMatchNotes = 0;
+      var searchMatchTags = 0;
+      var searchDebounceTimer = null;
+
+      function isFiltering() { return searchVisible !== null; }
+      function isNodeVisible(n) { return !searchVisible || searchVisible.has(n); }
+      function activeNodes() { return isFiltering() ? visibleNodes : nodes; }
+      function activeLinks() { return isFiltering() ? visibleLinks : links; }
       var rafId = null;
       var needsDraw = true;
 
@@ -1465,15 +1500,27 @@
         });
         var untagged = notes.filter(function (n) { return !n.tags.length; }).length;
         var parts = [];
-        if (sourceName) parts.push('<b>' + escapeHtml(sourceName) + '</b>');
-        parts.push('<b>' + fmt(shownNotes) + '</b>' +
-          (shownNotes !== notes.length ? ' of ' + fmt(notes.length) : '') + ' notes');
-        parts.push('<b>' + fmt(tagCount) + '</b> tags');
-        parts.push('<b>' + fmt(links.length) + '</b> links');
-        if (untagged) {
-          parts.push(fmt(untagged) + ' untagged' + (showUntagged ? '' : ' (hidden)'));
+        if (isFiltering()) {
+          // Clear result count for the active search filter (the
+          // keyword itself is already in the search box, and dropping
+          // the vault name keeps the pill readable on phones).
+          parts.push('<b>' + fmt(searchMatchNotes) + '</b> ' +
+            (searchMatchNotes === 1 ? 'note' : 'notes') + ', <b>' +
+            fmt(searchMatchTags) + '</b> ' +
+            (searchMatchTags === 1 ? 'tag' : 'tags') + ' match');
+          parts.push('showing <b>' + fmt(visibleNodes.length) + '</b>/' +
+            fmt(nodes.length) + ' nodes');
+        } else {
+          if (sourceName) parts.push('<b>' + escapeHtml(sourceName) + '</b>');
+          parts.push('<b>' + fmt(shownNotes) + '</b>' +
+            (shownNotes !== notes.length ? ' of ' + fmt(notes.length) : '') + ' notes');
+          parts.push('<b>' + fmt(tagCount) + '</b> tags');
+          parts.push('<b>' + fmt(links.length) + '</b> links');
+          if (untagged) {
+            parts.push(fmt(untagged) + ' untagged' + (showUntagged ? '' : ' (hidden)'));
+          }
+          if (!showNested) parts.push('nested links off');
         }
-        if (!showNested) parts.push('nested links off');
         el.innerHTML = parts.join(' · ');
         el.title = loadSummary || '';
         el.classList.add('show');
@@ -1511,7 +1558,8 @@
             '<span class="legend-count">' + fmt(item.count) + '</span>';
           btn.addEventListener('click', function () {
             var node = nodeById.get('tag:' + item.root);
-            if (node) { userMovedView = true; selectNode(node, true); }
+            // Same as clicking that tag node in the graph.
+            if (node) { focusNode(node); }
             else { setSearch('#' + item.root, true); }
             if (window.innerWidth <= 900) setSettingsOpen(false);
           });
@@ -1529,10 +1577,10 @@
 
       /* ---------------- simulation (Barnes–Hut repulsion) ---------------- */
 
-      function buildQuadtree() {
+      function buildQuadtree(list) {
         var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-        for (var i = 0; i < nodes.length; i++) {
-          var n = nodes[i];
+        for (var i = 0; i < list.length; i++) {
+          var n = list[i];
           if (n.x < minX) minX = n.x;
           if (n.y < minY) minY = n.y;
           if (n.x > maxX) maxX = n.x;
@@ -1544,7 +1592,7 @@
           x: minX - 1, y: minY - 1, size: size,
           cx: 0, cy: 0, mass: 0, children: null, node: null
         };
-        for (var j = 0; j < nodes.length; j++) insertQuad(root, nodes[j], 0);
+        for (var j = 0; j < list.length; j++) insertQuad(root, list[j], 0);
         return root;
       }
 
@@ -1578,11 +1626,11 @@
         insertQuad(cell.children[idx], node, depth + 1);
       }
 
-      function applyRepulsion(root, strength) {
-        var theta = nodes.length > 4000 ? 1.15 : 0.9;
+      function applyRepulsion(root, strength, list) {
+        var theta = list.length > 4000 ? 1.15 : 0.9;
         var thetaSq = theta * theta;
-        for (var i = 0; i < nodes.length; i++) {
-          var n = nodes[i];
+        for (var i = 0; i < list.length; i++) {
+          var n = list[i];
           var stack = [root];
           while (stack.length) {
             var cell = stack.pop();
@@ -1614,18 +1662,22 @@
       }
 
       function tick() {
-        if (!nodes.length || alpha <= 0.0015) { alpha = 0; return; }
+        // Only the visible subgraph simulates while a search filter
+        // is active; hidden nodes keep their positions untouched.
+        var simNodes = activeNodes();
+        var simLinks = activeLinks();
+        if (!simNodes.length || alpha <= 0.0015) { alpha = 0; return; }
         var i, n;
         // Repulsion
         if (settings.repelForce > 0) {
-          var tree = buildQuadtree();
-          if (tree) applyRepulsion(tree, settings.repelForce * 68 * alpha);
+          var tree = buildQuadtree(simNodes);
+          if (tree) applyRepulsion(tree, settings.repelForce * 68 * alpha, simNodes);
         }
         // Link springs
         var L = settings.linkDistance;
         var k = settings.linkForce * 0.09 * alpha;
-        for (i = 0; i < links.length; i++) {
-          var a = links[i].a, b = links[i].b;
+        for (i = 0; i < simLinks.length; i++) {
+          var a = simLinks[i].a, b = simLinks[i].b;
           var dx = b.x - a.x, dy = b.y - a.y;
           var dist = Math.sqrt(dx * dx + dy * dy) || 0.01;
           var diff = (dist - L) / dist * k;
@@ -1640,8 +1692,8 @@
         }
         // Center force
         var cf = settings.centerForce * 0.0035 * alpha;
-        for (i = 0; i < nodes.length; i++) {
-          n = nodes[i];
+        for (i = 0; i < simNodes.length; i++) {
+          n = simNodes[i];
           n.vx += (0 - n.x) * cf;
           n.vy += (0 - n.y) * cf;
         }
@@ -1650,14 +1702,14 @@
         (function collide() {
           var cellSize = Math.max(26, 38 * settings.nodeSize);
           var grid = new Map();
-          for (var ci = 0; ci < nodes.length; ci++) {
-            var cn = nodes[ci];
+          for (var ci = 0; ci < simNodes.length; ci++) {
+            var cn = simNodes[ci];
             var key = Math.floor(cn.x / cellSize) + ':' + Math.floor(cn.y / cellSize);
             if (!grid.has(key)) grid.set(key, []);
             grid.get(key).push(cn);
           }
-          for (var cj = 0; cj < nodes.length; cj++) {
-            var a2 = nodes[cj];
+          for (var cj = 0; cj < simNodes.length; cj++) {
+            var a2 = simNodes[cj];
             var gx = Math.floor(a2.x / cellSize), gy = Math.floor(a2.y / cellSize);
             for (var ox = -1; ox <= 1; ox++) for (var oy = -1; oy <= 1; oy++) {
               var bucket = grid.get((gx + ox) + ':' + (gy + oy));
@@ -1682,8 +1734,8 @@
           }
         })();
         // Integrate
-        for (i = 0; i < nodes.length; i++) {
-          n = nodes[i];
+        for (i = 0; i < simNodes.length; i++) {
+          n = simNodes[i];
           if (n === dragNode) { n.vx = 0; n.vy = 0; continue; }
           n.vx *= 0.82; n.vy *= 0.82;
           var sp = Math.sqrt(n.vx * n.vx + n.vy * n.vy);
@@ -1717,13 +1769,15 @@
 
       function nodeRadius(n) { return n.baseR * settings.nodeSize; }
 
+      // Group focus comes only from click/tap selection. Hover never
+      // highlights a group — it only brightens the one hovered node.
       function highlightSet() {
-        var focus = selectedNode || hoverNode;
-        if (!focus) return null;
+        var focus = selectedNode;
+        if (!focus || !isNodeVisible(focus)) return null;
         var set = new Set();
         set.add(focus);
         var nb = neighbors.get(focus);
-        if (nb) nb.forEach(function (o) { set.add(o); });
+        if (nb) nb.forEach(function (o) { if (isNodeVisible(o)) set.add(o); });
         return set;
       }
 
@@ -1732,6 +1786,9 @@
         ctx.fillStyle = bgGradient || '#060607';
         ctx.fillRect(0, 0, W, H);
         if (!nodes.length) return;
+        var drawNodes = activeNodes();
+        var drawLinks = activeLinks();
+        if (!drawNodes.length) return; // search filter with no matches
 
         var scale = view.scale;
         ctx.setTransform(DPR * scale, 0, 0, DPR * scale, DPR * view.ox, DPR * view.oy);
@@ -1742,7 +1799,8 @@
         var margin = 60 / scale;
         vx0 -= margin; vy0 -= margin; vx1 += margin; vy1 += margin;
 
-        var focus = selectedNode || hoverNode;
+        var focus = (selectedNode && isNodeVisible(selectedNode)) ? selectedNode : null;
+        var hover = (hoverNode && isNodeVisible(hoverNode)) ? hoverNode : null;
         var hl = highlightSet();
         var linkW = settings.linkThickness * 0.9 / Math.pow(scale, 0.7);
 
@@ -1750,8 +1808,8 @@
         function strokeLinks(filter, style, width) {
           ctx.beginPath();
           var any = false;
-          for (var i = 0; i < links.length; i++) {
-            var l = links[i];
+          for (var i = 0; i < drawLinks.length; i++) {
+            var l = drawLinks[i];
             if (!filter(l)) continue;
             if ((l.a.x < vx0 && l.b.x < vx0) || (l.a.x > vx1 && l.b.x > vx1) ||
                 (l.a.y < vy0 && l.b.y < vy0) || (l.a.y > vy1 && l.b.y > vy1)) continue;
@@ -1765,37 +1823,45 @@
             ctx.stroke();
           }
         }
-        var searching = searchQuery.trim() && searchMatches.size;
+        // Only links between visible nodes exist here: a search
+        // filter hides the rest outright instead of dimming them.
         if (hl) {
           strokeLinks(function (l) { return !(l.a === focus || l.b === focus); },
             'rgba(160,168,185,0.05)', linkW);
           strokeLinks(function (l) { return l.a === focus || l.b === focus; },
             'rgba(205,185,255,0.75)', linkW * 1.7);
-        } else if (searching) {
-          strokeLinks(function (l) {
-            return !(searchMatches.has(l.a) && searchMatches.has(l.b));
-          }, 'rgba(160,168,185,0.05)', linkW);
-          strokeLinks(function (l) {
-            return searchMatches.has(l.a) && searchMatches.has(l.b);
-          }, 'rgba(205,185,255,0.6)', linkW * 1.5);
         } else {
           strokeLinks(function () { return true; }, 'rgba(165,173,190,0.17)', linkW);
         }
 
-        // Nodes.
+        // Nodes (visible subgraph only while searching).
         var i, n, r;
-        for (i = 0; i < nodes.length; i++) {
-          n = nodes[i];
+        for (i = 0; i < drawNodes.length; i++) {
+          n = drawNodes[i];
           if (n.x < vx0 || n.x > vx1 || n.y < vy0 || n.y > vy1) continue;
           r = nodeRadius(n);
-          if (n === hoverNode) r *= 1.35;
-          ctx.globalAlpha = (hl && !hl.has(n)) ||
-            (!hl && searching && !searchMatches.has(n)) ? 0.15 : 1;
+          if (n === hover) r *= 1.18;
+          ctx.globalAlpha = (hl && !hl.has(n)) ? 0.15 : 1;
+          if (n === hover) {
+            // Soft halo so even a white tag node visibly brightens.
+            ctx.beginPath();
+            ctx.arc(n.x, n.y, r + 6 / scale, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(255,255,255,0.13)';
+            ctx.fill();
+          }
           ctx.beginPath();
           ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
           ctx.fillStyle = n.color;
           ctx.fill();
-          if (n.type === 'tag') {
+          if (n === hover) {
+            // Slight brighten of just this node — no group dimming,
+            // no neighbour highlighting on hover.
+            ctx.fillStyle = 'rgba(255,255,255,0.38)';
+            ctx.fill();
+            ctx.lineWidth = 1.6 / scale;
+            ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+            ctx.stroke();
+          } else if (n.type === 'tag') {
             ctx.lineWidth = 1.3 / scale;
             ctx.strokeStyle = tagOutlineColor();
             ctx.stroke();
@@ -1815,7 +1881,7 @@
           });
         }
         // Selected ring (accent, so it reads whatever the tag color is).
-        if (selectedNode) {
+        if (focus) {
           ctx.lineWidth = 2 / scale;
           ctx.strokeStyle = '#a78bfa';
           ctx.beginPath();
@@ -1832,7 +1898,7 @@
         ctx.textBaseline = 'top';
 
         if (labelAlpha > 0.03) {
-          var cap = nodes.length > 4000 ? 320 : 520;
+          var cap = drawNodes.length > 4000 ? 320 : 520;
           var drawnRects = [];
           ctx.fillStyle = 'rgba(232,235,242,' + (labelAlpha * (hl ? 0.95 : 0.82)).toFixed(3) + ')';
           var shown = 0;
@@ -1840,10 +1906,10 @@
           // per-frame sort, and important labels win overlap checks.
           for (i = 0; i < labelOrder.length && shown < cap; i++) {
             n = labelOrder[i];
-            if (n === focus) continue;
+            if (n === focus || n === hover) continue;
+            if (!isNodeVisible(n)) continue;
             if (n.x < vx0 || n.x > vx1 || n.y < vy0 || n.y > vy1) continue;
             if (hl && !hl.has(n)) continue;
-            if (!hl && searching && !searchMatches.has(n)) continue;
             var label = truncateLabel(n.label, 42);
             var ly = n.y + nodeRadius(n) + 3.5 * settings.textSize / Math.pow(scale, 0.62);
             // Skip labels that would sit on top of an already-drawn one.
@@ -1861,18 +1927,21 @@
             shown++;
           }
         }
-        // Focus label always readable, with a dark outline.
-        if (focus) {
-          var fr = nodeRadius(focus) * (focus === hoverNode ? 1.35 : 1);
+        // Selected and hovered labels are always fully readable,
+        // with a dark outline. Hover shows only its own label.
+        function drawNodeLabel(node, radiusScale) {
+          var fr = nodeRadius(node) * radiusScale;
           ctx.font = '600 ' + (fontWorld * 1.12).toFixed(2) + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
           ctx.lineWidth = 3.5 / Math.pow(scale, 0.62);
           ctx.strokeStyle = 'rgba(5,5,7,0.9)';
-          var fl = truncateLabel(focus.label, 60);
-          var fy = focus.y + fr + 4 * settings.textSize / Math.pow(scale, 0.62);
-          ctx.strokeText(fl, focus.x, fy);
+          var fl = truncateLabel(node.label, 60);
+          var fy = node.y + fr + 4 * settings.textSize / Math.pow(scale, 0.62);
+          ctx.strokeText(fl, node.x, fy);
           ctx.fillStyle = '#ffffff';
-          ctx.fillText(fl, focus.x, fy);
+          ctx.fillText(fl, node.x, fy);
         }
+        if (focus) drawNodeLabel(focus, 1);
+        if (hover && hover !== focus) drawNodeLabel(hover, 1.18);
       }
 
       function ensureLoop() {
@@ -1926,6 +1995,11 @@
         var x0 = 16, y0 = 16, x1 = W - 16, y1 = H - 16;
         var tb = $('toolbar').getBoundingClientRect();
         if (tb.height) y0 = Math.max(y0, tb.bottom + 12);
+        var srch = $('searchResults');
+        if (srch.classList.contains('show')) {
+          var srr = srch.getBoundingClientRect();
+          if (srr.height) y0 = Math.max(y0, srr.bottom + 12);
+        }
         var sp = $('settingsPanel');
         if (sp.classList.contains('open')) {
           var sr = sp.getBoundingClientRect();
@@ -1948,9 +2022,11 @@
       }
 
       function fitView(animate) {
-        if (!nodes.length) return;
+        // Fit the visible subgraph while a search filter is active.
+        var fitNodes = activeNodes();
+        if (!fitNodes.length) return;
         var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-        nodes.forEach(function (n) {
+        fitNodes.forEach(function (n) {
           var r = nodeRadius(n);
           if (n.x - r < minX) minX = n.x - r;
           if (n.y - r < minY) minY = n.y - r;
@@ -1958,13 +2034,18 @@
           if (n.y + r > maxY) maxY = n.y + r;
         });
         // Robust bounds: a few far-flung untagged notes should not
-        // shrink the whole graph to a dot in the middle.
-        if (nodes.length > 100) {
-          var xs = nodes.map(function (n) { return n.x; }).sort(function (a, b) { return a - b; });
-          var ys = nodes.map(function (n) { return n.y; }).sort(function (a, b) { return a - b; });
-          var lo = Math.floor(nodes.length * 0.01);
-          var hi = Math.min(nodes.length - 1, Math.ceil(nodes.length * 0.99));
+        // shrink the whole graph to a dot in the middle. A filtered
+        // subgraph fits exactly, so every result stays on screen.
+        if (!isFiltering() && fitNodes.length > 100) {
+          var xs = fitNodes.map(function (n) { return n.x; }).sort(function (a, b) { return a - b; });
+          var ys = fitNodes.map(function (n) { return n.y; }).sort(function (a, b) { return a - b; });
+          var lo = Math.floor(fitNodes.length * 0.01);
+          var hi = Math.min(fitNodes.length - 1, Math.ceil(fitNodes.length * 0.99));
           minX = xs[lo]; maxX = xs[hi]; minY = ys[lo]; maxY = ys[hi];
+        }
+        if (isFiltering()) {
+          // Room for labels below the lowest result node.
+          minX -= 24; maxX += 24; minY -= 24; maxY += 30;
         }
         var rect = availableRect();
         var gw = Math.max(maxX - minX, 1), gh = Math.max(maxY - minY, 1);
@@ -2002,6 +2083,19 @@
           hideDetails();
         }
         requestDraw();
+      }
+
+      // Focus a node and its group, as clicking/tapping it does.
+      // A node hidden by the search filter cannot be clicked in the
+      // graph, so reaching it from the legend/details clears the
+      // filter first; a visible search result keeps the filter.
+      function focusNode(node) {
+        if (!node) return;
+        if (isFiltering() && !isNodeVisible(node)) {
+          setSearch('', false, { fit: false });
+        }
+        userMovedView = true;
+        selectNode(node, true);
       }
 
       function showDetails(node) {
@@ -2054,7 +2148,7 @@
           '"></span>#' + escapeHtml(tag);
         chip.addEventListener('click', function () {
           var n = nodeById.get('tag:' + tag);
-          if (n) { userMovedView = true; selectNode(n, true); }
+          if (n) focusNode(n);
         });
         return chip;
       }
@@ -2079,12 +2173,46 @@
         return false;
       }
 
-      function updateSearchMatches() {
+      // While filtering, a focused node hidden by the filter keeps
+      // its selection (clearing search restores it) but its details
+      // card steps aside instead of covering the result subgraph.
+      function syncDetailsWithFilter() {
+        var shown = $('details').classList.contains('show');
+        if (selectedNode && isNodeVisible(selectedNode)) {
+          if (!shown) showDetails(selectedNode);
+        } else if (shown) {
+          hideDetails();
+        }
+      }
+
+      // Search filters the graph: only matching notes/tags plus
+      // their directly related nodes stay visible (a matching note
+      // keeps its tag nodes, a matching tag keeps its notes), with
+      // only the links between visible nodes. Clearing the keyword
+      // restores the full graph, including any prior click focus.
+      function updateSearchMatches(opts) {
+        opts = opts || {};
         searchMatches = new Set();
         searchResultNodes = [];
         searchTotal = 0;
+        searchMatchNotes = 0;
+        searchMatchTags = 0;
         var q = nfc(searchQuery).trim().toLowerCase();
-        if (!q) { renderSearchResults(); requestDraw(); return; }
+        if (!q) {
+          searchVisible = null;
+          visibleNodes = nodes.slice();
+          visibleLinks = links.slice();
+          $('searchEmpty').classList.remove('show');
+          syncDetailsWithFilter();
+          renderSearchResults();
+          updateStats();
+          if (opts.fit && nodes.length) {
+            fitView(true); reheat(0.3);
+            pendingRefit = true; userMovedView = false;
+          }
+          requestDraw();
+          return;
+        }
         var scored = [];
         nodes.forEach(function (n) {
           if (!nodeMatches(n, q)) return;
@@ -2092,6 +2220,7 @@
           var score = label === q ? 0 : (label.indexOf(q) === 0 ? 1 : 2);
           scored.push({ node: n, score: score });
           searchMatches.add(n);
+          if (n.type === 'tag') searchMatchTags++; else searchMatchNotes++;
         });
         searchTotal = scored.length;
         scored.sort(function (a, b) {
@@ -2099,8 +2228,62 @@
         });
         searchResultNodes = scored.slice(0, 8).map(function (x) { return x.node; });
         searchActiveIdx = searchResultNodes.length ? 0 : -1;
+
+        searchVisible = new Set(searchMatches);
+        searchMatches.forEach(function (n) {
+          var nb = neighbors.get(n);
+          if (nb) nb.forEach(function (o) { searchVisible.add(o); });
+        });
+        visibleNodes = nodes.filter(function (n) { return searchVisible.has(n); });
+        visibleLinks = links.filter(function (l) {
+          return searchVisible.has(l.a) && searchVisible.has(l.b);
+        });
+        if (hoverNode && !isNodeVisible(hoverNode)) {
+          hoverNode = null;
+          canvas.classList.remove('hover-node');
+        }
+
+        var emptyEl = $('searchEmpty');
+        if (!searchTotal && nodes.length) {
+          $('searchEmptyText').innerHTML =
+            'No notes or tags match <b>“' + escapeHtml(searchQuery.trim()) +
+            '”</b>. The graph is filtered to search results, so nothing is shown.';
+          emptyEl.classList.add('show');
+        } else {
+          emptyEl.classList.remove('show');
+        }
+        syncDetailsWithFilter();
         renderSearchResults();
+        updateStats();
+        if (opts.fit && visibleNodes.length) {
+          fitView(true); reheat(0.35);
+          // Refit once the subgraph settles, unless the user takes
+          // over the view in the meantime.
+          pendingRefit = true; userMovedView = false;
+        }
         requestDraw();
+      }
+
+      function cancelSearchDebounce() {
+        if (searchDebounceTimer != null) {
+          clearTimeout(searchDebounceTimer);
+          searchDebounceTimer = null;
+        }
+      }
+      // Typing is debounced so filtering a large vault stays smooth;
+      // clearing applies immediately.
+      function scheduleSearchUpdate() {
+        cancelSearchDebounce();
+        searchDebounceTimer = setTimeout(function () {
+          searchDebounceTimer = null;
+          updateSearchMatches({ fit: true });
+        }, 170);
+      }
+      function flushSearchUpdate() {
+        if (searchDebounceTimer != null) {
+          cancelSearchDebounce();
+          updateSearchMatches({ fit: false });
+        }
       }
 
       function renderSearchResults() {
@@ -2134,8 +2317,9 @@
             '<span class="sr-text"><span class="sr-label">' + escapeHtml(node.label) + '</span><br>' +
             '<span class="sr-sub">' + escapeHtml(sub) + '</span></span>';
           btn.addEventListener('click', function () {
-            userMovedView = true;
-            selectNode(node, true);
+            // Picking a result focuses it inside the filtered view;
+            // the search filter itself stays on.
+            focusNode(node);
             searchDropdownOpen = false;
             $('searchResults').classList.remove('show');
           });
@@ -2143,27 +2327,31 @@
         });
         var footer = document.createElement('div');
         footer.className = 'search-footer';
-        footer.textContent = searchTotal > searchResultNodes.length
-          ? 'Showing ' + searchResultNodes.length + ' of ' + fmt(searchTotal) +
-            ' matches — non-matches are dimmed in the graph'
-          : fmt(searchTotal) + (searchTotal === 1 ? ' match' : ' matches') +
-            ' — non-matches are dimmed in the graph';
+        footer.textContent =
+          (searchTotal > searchResultNodes.length
+            ? 'Showing ' + searchResultNodes.length + ' of ' + fmt(searchTotal) + ' matches. '
+            : fmt(searchMatchNotes) + (searchMatchNotes === 1 ? ' note' : ' notes') +
+              ', ' + fmt(searchMatchTags) + (searchMatchTags === 1 ? ' tag' : ' tags') +
+              ' match. ') +
+          'Graph shows only matches and directly related nodes.';
         wrap.appendChild(footer);
       }
 
-      function setSearch(q, openDropdown) {
+      function setSearch(q, openDropdown, opts) {
+        cancelSearchDebounce();
         $('searchInput').value = q;
         searchQuery = q;
         searchDropdownOpen = !!openDropdown && !!q;
         $('clearSearchBtn').classList.toggle('show', !!q);
-        updateSearchMatches();
+        updateSearchMatches({ fit: !opts || opts.fit !== false });
       }
 
       $('searchInput').addEventListener('input', function (e) {
         searchQuery = e.target.value;
         searchDropdownOpen = !!searchQuery.trim();
         $('clearSearchBtn').classList.toggle('show', !!searchQuery);
-        updateSearchMatches();
+        if (searchQuery.trim()) scheduleSearchUpdate();
+        else { cancelSearchDebounce(); updateSearchMatches({ fit: true }); }
       });
       $('searchInput').addEventListener('keydown', function (e) {
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -2174,10 +2362,10 @@
           renderSearchResults();
         } else if (e.key === 'Enter') {
           e.preventDefault();
+          flushSearchUpdate();
           var node = searchResultNodes[searchActiveIdx] || searchResultNodes[0];
           if (node) {
-            userMovedView = true;
-            selectNode(node, true);
+            focusNode(node);
             searchDropdownOpen = false;
             $('searchResults').classList.remove('show');
             e.target.blur();
@@ -2199,6 +2387,9 @@
       $('clearSearchBtn').addEventListener('click', function () {
         setSearch('');
         $('searchInput').focus();
+      });
+      $('clearSearchEmptyBtn').addEventListener('click', function () {
+        setSearch('');
       });
 
       /* ---------------- settings panel ---------------- */
@@ -2259,7 +2450,7 @@
         showUntagged = true;
         $('nestedToggle').setAttribute('aria-pressed', 'true');
         $('untaggedToggle').setAttribute('aria-pressed', 'true');
-        setSearch('');
+        setSearch('', false, { fit: false });
         selectNode(null);
         hoverNode = null;
         savePrefs();
@@ -2352,7 +2543,7 @@
         selectedNode = null;
         hoverNode = null;
         hideDetails();
-        setSearch(''); // a new vault starts with a clean search
+        setSearch('', false, { fit: false }); // a new vault starts with a clean search
         buildGraph(false, colorSeedFor(vaultKey));
         $('emptyState').style.display = 'none';
         syncCardLayout();
@@ -3153,8 +3344,9 @@
         // Screen-space test: at low zoom a world-space tolerance would
         // cover half the graph and pick the wrong node.
         var best = null, bestScore = Infinity;
-        for (var i = 0; i < nodes.length; i++) {
-          var n = nodes[i];
+        var candidates = activeNodes(); // hidden nodes are not clickable
+        for (var i = 0; i < candidates.length; i++) {
+          var n = candidates[i];
           var sx = n.x * view.scale + view.ox;
           var sy = n.y * view.scale + view.oy;
           var screenR = nodeRadius(n) * view.scale;
@@ -3187,13 +3379,17 @@
           return;
         }
         var hit = hitTest(e.clientX, e.clientY);
-        downInfo = { x: e.clientX, y: e.clientY, node: hit, moved: false, ox: view.ox, oy: view.oy };
-        if (hit) {
-          dragNode = hit;
-          userMovedView = true;
-          selectNode(hit, false);
-          reheat(0.22);
-        }
+        var grab = hit ? screenToWorld(e.clientX, e.clientY) : null;
+        downInfo = {
+          x: e.clientX, y: e.clientY, node: hit, moved: false,
+          ox: view.ox, oy: view.oy,
+          grabDX: hit ? hit.x - grab.x : 0,
+          grabDY: hit ? hit.y - grab.y : 0
+        };
+        // Selection/focus is decided on release (see endPointer):
+        // a press that turns into a node drag or a pan must not
+        // focus the group. Until then this is only a drag candidate.
+        dragNode = hit;
         canvas.classList.add('dragging');
       });
 
@@ -3217,15 +3413,19 @@
         }
         if (downInfo) {
           var movedDist = Math.hypot(e.clientX - downInfo.x, e.clientY - downInfo.y);
-          if (movedDist > 4) downInfo.moved = true;
-          if (dragNode) {
+          if (movedDist > 5 && !downInfo.moved) {
+            downInfo.moved = true;
+            userMovedView = true;
+            if (dragNode) reheat(0.22);
+          }
+          if (dragNode && downInfo.moved) {
             var w = screenToWorld(e.clientX, e.clientY);
-            dragNode.x = w.x;
-            dragNode.y = w.y;
+            dragNode.x = w.x + downInfo.grabDX;
+            dragNode.y = w.y + downInfo.grabDY;
             dragNode.vx = 0; dragNode.vy = 0;
             reheat(0.22);
             requestDraw();
-          } else if (downInfo.moved) {
+          } else if (!dragNode && downInfo.moved) {
             userMovedView = true;
             view.ox = downInfo.ox + (e.clientX - downInfo.x);
             view.oy = downInfo.oy + (e.clientY - downInfo.y);
@@ -3243,7 +3443,7 @@
         }
       });
 
-      function endPointer(e) {
+      function endPointer(e, cancelled) {
         var wasPinching = !!pinch;
         pointers.delete(e.pointerId);
         if (pointers.size < 2) pinch = null;
@@ -3258,8 +3458,19 @@
           };
           return;
         }
-        if (downInfo && !downInfo.node && !downInfo.moved && !downInfo.fromPinch) {
-          selectNode(null);
+        // A clean click/tap (press + release without dragging the
+        // node or panning) is the only way to focus: on a node it
+        // focuses that node and its group, on empty canvas it clears
+        // the focus. Drags, pans, pinches and cancelled presses
+        // leave the current focus untouched.
+        if (downInfo && !cancelled && !downInfo.fromPinch &&
+            pointers.size === 0) {
+          var releaseDist = Math.hypot(
+            e.clientX - downInfo.x, e.clientY - downInfo.y);
+          if (!downInfo.moved && releaseDist <= 5) {
+            userMovedView = true;
+            selectNode(downInfo.node || null, false);
+          }
         }
         if (pointers.size === 0) {
           dragNode = null;
@@ -3268,8 +3479,8 @@
           if (alpha > 0) reheat(0.18);
         }
       }
-      canvas.addEventListener('pointerup', endPointer);
-      canvas.addEventListener('pointercancel', endPointer);
+      canvas.addEventListener('pointerup', function (e) { endPointer(e, false); });
+      canvas.addEventListener('pointercancel', function (e) { endPointer(e, true); });
       canvas.addEventListener('pointerleave', function () {
         if (hoverNode) { hoverNode = null; canvas.classList.remove('hover-node'); requestDraw(); }
       });
@@ -3294,7 +3505,7 @@
       canvas.addEventListener('dblclick', function (e) {
         userMovedView = true;
         var hit = hitTest(e.clientX, e.clientY);
-        if (hit) { selectNode(hit, true); }
+        if (hit) { focusNode(hit); }
         else fitView(true);
       });
 
@@ -3401,6 +3612,19 @@
             showNested: showNested,
             showUntagged: showUntagged,
             searchTotal: searchTotal,
+            searchQuery: searchQuery,
+            filtering: isFiltering(),
+            searchMatchNotes: searchMatchNotes,
+            searchMatchTags: searchMatchTags,
+            visibleNodes: activeNodes().length,
+            visibleLinks: activeLinks().length,
+            visibleNodeIds: activeNodes().map(function (n) { return n.id; }),
+            hoverLabel: hoverNode ? hoverNode.label : null,
+            selectedLabel: selectedNode ? selectedNode.label : null,
+            nodeScreenPositions: Object.fromEntries(nodes.map(function (n) {
+              return [n.id, [Math.round(n.x * view.scale + view.ox),
+                             Math.round(n.y * view.scale + view.oy)]];
+            })),
             loadSummary: loadSummary,
             statsText: $('stats').textContent,
             view: { scale: view.scale, ox: view.ox, oy: view.oy },
